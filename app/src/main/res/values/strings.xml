@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Counter App</string>
+    <string name="app_name">Compteurs</string>
 
     <string name="counters_title">Mes compteurs</string>
     <string name="no_counters">Aucun compteur pour le moment.\nAppuie sur + pour en créer un.</string>

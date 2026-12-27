@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 has no adaptive icons: same drawing, cropped to a circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#3949AB"
+        android:pathData="M36,2a34,34 0,1 1,0 68a34,34 0,1 1,0 -68z" />
+    <group
+        android:translateX="-15"
+        android:translateY="-18">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M36.5,42h7v8.5h8.5v7h-8.5V66h-7v-8.5H28v-7h8.5z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M67,38h7v32h-7V47l-8,4.5V44z" />
+    </group>
+</vector>

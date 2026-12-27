@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,7 +90,10 @@ fun CounterCard(
                     maxLines = 1,
                     // Very long values shrink instead of being cut off.
                     autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 36.sp),
-                    modifier = Modifier.weight(1f),
+                    // Screen readers announce the new value after a tap.
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 if (reordering == null) {
                     IconButton(onClick = onIncrement, modifier = Modifier.size(56.dp)) {
