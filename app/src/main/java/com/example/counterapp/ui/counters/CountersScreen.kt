@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -23,32 +25,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.counterapp.R
-import com.example.counterapp.data.local.CounterEntity
-
-private enum class CounterDialog { CREATE, EDIT, RESET, DELETE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Saved separately so that an open dialog survives a screen rotation.
-    var dialog by rememberSaveable { mutableStateOf<CounterDialog?>(null) }
-    var dialogCounterId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<ScreenDialog?>(null) }
+    var dialogTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    fun open(newDialog: CounterDialog, counterId: Long? = null) {
-        dialogCounterId = counterId
+    fun open(newDialog: ScreenDialog, targetId: Long? = null) {
+        dialogTargetId = targetId
         dialog = newDialog
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.counters_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.counters_title)) },
+                actions = {
+                    IconButton(onClick = { open(ScreenDialog.CREATE_GROUP) }) {
+                        Icon(
+                            painterResource(R.drawable.ic_new_group),
+                            stringResource(R.string.new_group),
+                        )
+                    }
+                },
+            )
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = { open(CounterDialog.CREATE) }) {
+            FloatingActionButton(onClick = { open(ScreenDialog.CREATE_COUNTER) }) {
                 Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_counter))
             }
         },
@@ -58,7 +71,7 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (!state.isLoading && state.counters.isEmpty()) {
+            if (!state.isLoading && state.sections.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_counters),
                     style = MaterialTheme.typography.bodyLarge,
@@ -74,14 +87,12 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(state.counters, key = { it.id }) { counter ->
-                    CounterCard(
-                        counter = counter,
-                        onIncrement = { viewModel.increment(counter.id) },
-                        onDecrement = { viewModel.decrement(counter.id) },
-                        onEdit = { open(CounterDialog.EDIT, counter.id) },
-                        onReset = { open(CounterDialog.RESET, counter.id) },
-                        onDelete = { open(CounterDialog.DELETE, counter.id) },
+                state.sections.forEach { section ->
+                    section(
+                        section = section,
+                        showUngroupedTitle = state.groups.isNotEmpty(),
+                        viewModel = viewModel,
+                        openDialog = ::open,
                     )
                 }
             }
@@ -89,64 +100,56 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
     }
 
     dialog?.let { current ->
-        CounterDialogs(
+        ScreenDialogs(
             dialog = current,
-            counter = state.counters.find { it.id == dialogCounterId },
+            targetId = dialogTargetId,
+            state = state,
             viewModel = viewModel,
             onDismiss = { dialog = null },
         )
     }
 }
 
-@Composable
-private fun CounterDialogs(
-    dialog: CounterDialog,
-    counter: CounterEntity?,
+private fun LazyListScope.section(
+    section: CounterSection,
+    showUngroupedTitle: Boolean,
     viewModel: CountersViewModel,
-    onDismiss: () -> Unit,
+    openDialog: (ScreenDialog, Long) -> Unit,
 ) {
-    if (dialog == CounterDialog.CREATE) {
-        CounterFormDialog(
-            counter = null,
-            onSave = { name, color, step ->
-                viewModel.addCounter(name, color, step)
-                onDismiss()
-            },
-            onDismiss = onDismiss,
-        )
-        return
+    val group = section.group
+    if (group != null) {
+        item(key = "group-${group.id}", contentType = "group") {
+            GroupHeader(
+                group = group,
+                total = section.total,
+                onToggle = { viewModel.setGroupCollapsed(group.id, !group.collapsed) },
+                onRename = { openDialog(ScreenDialog.RENAME_GROUP, group.id) },
+                onDelete = { openDialog(ScreenDialog.DELETE_GROUP, group.id) },
+                modifier = Modifier.animateItem(),
+            )
+        }
+    } else if (showUngroupedTitle) {
+        item(key = "ungrouped", contentType = "title") {
+            Text(
+                text = stringResource(R.string.no_group),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier
+                    .animateItem()
+                    .padding(top = 8.dp)
+                    .semantics { heading() },
+            )
+        }
     }
-    // The counter is missing for a moment while the list reloads.
-    if (counter == null) return
-    when (dialog) {
-        CounterDialog.CREATE -> Unit
-        CounterDialog.EDIT -> CounterFormDialog(
+    if (group?.collapsed == true) return
+    items(section.counters, key = { "counter-${it.id}" }, contentType = { "counter" }) { counter ->
+        CounterCard(
             counter = counter,
-            onSave = { name, color, step ->
-                viewModel.updateCounter(counter, name, color, step)
-                onDismiss()
-            },
-            onDismiss = onDismiss,
-        )
-        CounterDialog.RESET -> ConfirmDialog(
-            title = stringResource(R.string.reset_title),
-            message = stringResource(R.string.reset_message, counter.name),
-            confirmLabel = stringResource(R.string.reset),
-            onConfirm = {
-                viewModel.reset(counter.id)
-                onDismiss()
-            },
-            onDismiss = onDismiss,
-        )
-        CounterDialog.DELETE -> ConfirmDialog(
-            title = stringResource(R.string.delete_title),
-            message = stringResource(R.string.delete_message, counter.name),
-            confirmLabel = stringResource(R.string.delete),
-            onConfirm = {
-                viewModel.delete(counter.id)
-                onDismiss()
-            },
-            onDismiss = onDismiss,
+            onIncrement = { viewModel.increment(counter.id) },
+            onDecrement = { viewModel.decrement(counter.id) },
+            onEdit = { openDialog(ScreenDialog.EDIT_COUNTER, counter.id) },
+            onReset = { openDialog(ScreenDialog.RESET_COUNTER, counter.id) },
+            onDelete = { openDialog(ScreenDialog.DELETE_COUNTER, counter.id) },
+            modifier = Modifier.animateItem(),
         )
     }
 }

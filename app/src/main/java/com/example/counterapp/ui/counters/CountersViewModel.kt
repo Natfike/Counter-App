@@ -6,47 +6,51 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.counterapp.data.CounterRepository
-import com.example.counterapp.data.local.CounterEntity
+import com.example.counterapp.data.local.GroupEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class CountersUiState(
-    val counters: List<CounterEntity> = emptyList(),
+    val sections: List<CounterSection> = emptyList(),
     val isLoading: Boolean = true,
-)
+) {
+    val groups: List<GroupEntity> get() = sections.mapNotNull { it.group }
+}
 
 class CountersViewModel(private val repository: CounterRepository) : ViewModel() {
-    val uiState: StateFlow<CountersUiState> = repository.counters
-        .map { CountersUiState(counters = it, isLoading = false) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CountersUiState())
+    val uiState: StateFlow<CountersUiState> =
+        combine(repository.groups, repository.counters) { groups, counters ->
+            CountersUiState(sections = buildSections(groups, counters), isLoading = false)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CountersUiState())
 
-    fun increment(id: Long) {
-        viewModelScope.launch { repository.increment(id) }
-    }
+    fun increment(id: Long) = launch { repository.increment(id) }
 
-    fun decrement(id: Long) {
-        viewModelScope.launch { repository.decrement(id) }
-    }
+    fun decrement(id: Long) = launch { repository.decrement(id) }
 
-    fun addCounter(name: String, color: Int, step: Long) {
-        viewModelScope.launch { repository.addCounter(name, color, step) }
-    }
+    fun addCounter(form: CounterForm) =
+        launch { repository.addCounter(form.name, form.color, form.step, form.groupId) }
 
-    fun updateCounter(counter: CounterEntity, name: String, color: Int, step: Long) {
-        viewModelScope.launch {
-            repository.updateCounter(counter.id, name, color, step, counter.groupId)
-        }
-    }
+    fun updateCounter(id: Long, form: CounterForm) =
+        launch { repository.updateCounter(id, form.name, form.color, form.step, form.groupId) }
 
-    fun reset(id: Long) {
-        viewModelScope.launch { repository.reset(id) }
-    }
+    fun reset(id: Long) = launch { repository.reset(id) }
 
-    fun delete(id: Long) {
-        viewModelScope.launch { repository.deleteCounter(id) }
+    fun delete(id: Long) = launch { repository.deleteCounter(id) }
+
+    fun addGroup(name: String) = launch { repository.addGroup(name) }
+
+    fun renameGroup(id: Long, name: String) = launch { repository.renameGroup(id, name) }
+
+    fun setGroupCollapsed(id: Long, collapsed: Boolean) =
+        launch { repository.setGroupCollapsed(id, collapsed) }
+
+    fun deleteGroup(id: Long) = launch { repository.deleteGroup(id) }
+
+    private fun launch(action: suspend () -> Unit) {
+        viewModelScope.launch { action() }
     }
 
     companion object {
