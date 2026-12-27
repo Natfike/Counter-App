@@ -1,6 +1,7 @@
 package com.example.counterapp.data
 
 import androidx.room.withTransaction
+import com.example.counterapp.data.backup.Backup
 import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
@@ -93,6 +94,33 @@ class CounterRepository(private val database: CounterDatabase) {
         val groups = groupDao.findAll()
         val moved = groups.moved(groups.indexOfFirst { it.id == id }, direction)
         groupDao.updateAll(moved.mapIndexed { index, item -> item.copy(position = index) })
+    }
+
+    suspend fun exportBackup(): Backup = database.withTransaction {
+        Backup.of(groupDao.findAll(), counterDao.findAll())
+    }
+
+    /** Replaces everything with [backup]; if anything fails, the current data is kept. */
+    suspend fun importBackup(backup: Backup) = database.withTransaction {
+        counterDao.deleteAll()
+        groupDao.deleteAll()
+        val newGroupIds = backup.groups.mapIndexed { index, group ->
+            group.id to groupDao.insert(
+                GroupEntity(name = group.name, position = index, collapsed = group.collapsed),
+            )
+        }.toMap()
+        backup.counters.forEachIndexed { index, counter ->
+            counterDao.insert(
+                CounterEntity(
+                    name = counter.name,
+                    color = counter.color,
+                    value = counter.value,
+                    step = counter.step,
+                    position = index,
+                    groupId = counter.groupId?.let(newGroupIds::getValue),
+                ),
+            )
+        }
     }
 
     // Read and write in one transaction so that quick successive taps are all counted.

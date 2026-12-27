@@ -55,4 +55,21 @@
     <string name="color_pink">Rose</string>
     <string name="color_brown">Marron</string>
     <string name="color_gray">Gris</string>
+
+    <string name="more_options">Plus d\'options</string>
+    <string name="export_backup">Exporter une sauvegarde</string>
+    <string name="import_backup">Importer une sauvegarde</string>
+    <string name="replace">Remplacer</string>
+    <string name="import_title">Remplacer toutes les données ?</string>
+    <plurals name="import_message">
+        <item quantity="one">La sauvegarde contient %1$d compteur. Tes compteurs et groupes actuels seront supprimés.</item>
+        <item quantity="other">La sauvegarde contient %1$d compteurs. Tes compteurs et groupes actuels seront supprimés.</item>
+    </plurals>
+    <string name="export_done">Sauvegarde exportée</string>
+    <string name="export_failed">Impossible d\'écrire dans ce fichier</string>
+    <string name="import_done">Sauvegarde importée</string>
+    <string name="import_unreadable">Impossible de lire ce fichier</string>
+    <string name="import_invalid">Ce fichier n\'est pas une sauvegarde valide</string>
+    <string name="import_too_recent">Cette sauvegarde vient d\'une version plus récente de l\'application</string>
+    <string name="no_file_picker">Aucun gestionnaire de fichiers disponible</string>
 </resources>

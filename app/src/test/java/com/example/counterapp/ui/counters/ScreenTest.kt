@@ -1,6 +1,13 @@
 package com.example.counterapp.ui.counters
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
@@ -12,9 +19,11 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.counterapp.data.CounterRepository
+import com.example.counterapp.data.backup.BackupFiles
 import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
@@ -23,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
+import java.io.File
 
 /** Drives the real screen, view model and repository on top of an in-memory database. */
 abstract class ScreenTest {
@@ -35,13 +45,33 @@ abstract class ScreenTest {
     ).build()
     protected val repository = CounterRepository(database)
     protected val restoration = StateRestorationTester(compose)
+    protected var pickerIntent: Intent? = null
 
     @After
     fun closeDatabase() = database.close()
 
-    protected fun showScreen() {
-        val viewModel = CountersViewModel(repository)
-        restoration.setContent { CounterAppTheme { CountersScreen(viewModel) } }
+    /** [pickedFile] is what the fake system file picker returns. */
+    protected fun showScreen(pickedFile: File? = null) {
+        val files = BackupFiles(ApplicationProvider.getApplicationContext<Context>().contentResolver)
+        val viewModel = CountersViewModel(repository, files)
+        val picker = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    pickerIntent = contract.createIntent(ApplicationProvider.getApplicationContext(), input)
+                    dispatchResult(requestCode, pickedFile?.let { Uri.fromFile(it) })
+                }
+            }
+        }
+        restoration.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                CounterAppTheme { CountersScreen(viewModel) }
+            }
+        }
     }
 
     /** Waits for the only node matching, since the database answers asynchronously. */

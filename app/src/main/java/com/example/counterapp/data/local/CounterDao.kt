@@ -21,6 +21,12 @@ interface CounterDao {
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM counters WHERE groupId IS :groupId")
     suspend fun nextPosition(groupId: Long?): Int
 
+    @Query("SELECT * FROM counters ORDER BY position, id")
+    suspend fun findAll(): List<CounterEntity>
+
+    @Query("DELETE FROM counters")
+    suspend fun deleteAll()
+
     @Insert
     suspend fun insert(counter: CounterEntity): Long
 

@@ -17,6 +17,9 @@ interface GroupDao {
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM groups")
     suspend fun nextPosition(): Int
 
+    @Query("DELETE FROM groups")
+    suspend fun deleteAll()
+
     @Insert
     suspend fun insert(group: GroupEntity): Long
 

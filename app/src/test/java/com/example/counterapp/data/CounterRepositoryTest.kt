@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.backup.Backup
+import com.example.counterapp.data.backup.BackupCounter
 import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import kotlinx.coroutines.async
@@ -157,5 +159,42 @@ class CounterRepositoryTest {
 
         assertEquals(emptyList<String>(), groupNames())
         assertEquals(listOf("A", "B", "G1", "G2"), namesIn(null))
+    }
+
+    @Test
+    fun importing_an_export_restores_everything_and_drops_the_rest() = runBlocking {
+        val sport = repository.addGroup("Sport")
+        val home = repository.addGroup("Maison")
+        repository.moveGroup(home, MoveDirection.UP)
+        repository.setGroupCollapsed(sport, true)
+        repository.decrement(repository.addCounter("Pompes", 7, step = 5, groupId = sport))
+        val second = repository.addCounter("Abdos", 8, groupId = sport)
+        repository.moveCounter(second, MoveDirection.UP)
+        repository.addCounter("Seul", 9)
+        val exported = repository.exportBackup()
+
+        repository.deleteGroup(sport)
+        repository.addCounter("À perdre", 0)
+        repository.importBackup(exported)
+
+        assertEquals(listOf("Maison", "Sport"), groupNames())
+        val restored = repository.groups.first().last()
+        assertTrue(restored.collapsed)
+        assertEquals(listOf("Abdos", "Pompes"), namesIn(restored.id))
+        assertEquals(listOf("Seul"), namesIn(null))
+        val pompes = repository.counters.first().single { it.name == "Pompes" }
+        assertEquals(listOf(-5L, 5L, 7L), listOf(pompes.value, pompes.step, pompes.color.toLong()))
+    }
+
+    @Test
+    fun failed_import_changes_nothing() = runBlocking {
+        repository.addCounter("A", 0, groupId = repository.addGroup("G"))
+        val before = repository.exportBackup()
+        val broken = Backup(1, emptyList(), listOf(BackupCounter("B", 0, 0, 1, groupId = 99)))
+
+        assertThrows(NoSuchElementException::class.java) {
+            runBlocking { repository.importBackup(broken) }
+        }
+        assertEquals(before, repository.exportBackup())
     }
 }
