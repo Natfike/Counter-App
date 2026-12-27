@@ -1,15 +1,24 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Gradle and build outputs
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Machine-specific configuration
 local.properties
+
+# IDE files
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys and credentials: never publish these
+*.jks
+*.keystore
+keystore.properties
+
+# Packaged applications
+*.apk
+*.aab
