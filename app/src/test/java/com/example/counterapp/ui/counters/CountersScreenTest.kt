@@ -54,7 +54,7 @@ class CountersScreenTest {
     @Test
     fun empty_list_shows_a_message() {
         showScreen()
-        waitForText("Aucun compteur pour le moment.")
+        waitForText("Aucun compteur pour le moment.\nAppuie sur + pour en créer un.")
     }
 
     @Test

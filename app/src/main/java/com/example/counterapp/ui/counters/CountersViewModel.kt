@@ -31,6 +31,24 @@ class CountersViewModel(private val repository: CounterRepository) : ViewModel()
         viewModelScope.launch { repository.decrement(id) }
     }
 
+    fun addCounter(name: String, color: Int, step: Long) {
+        viewModelScope.launch { repository.addCounter(name, color, step) }
+    }
+
+    fun updateCounter(counter: CounterEntity, name: String, color: Int, step: Long) {
+        viewModelScope.launch {
+            repository.updateCounter(counter.id, name, color, step, counter.groupId)
+        }
+    }
+
+    fun reset(id: Long) {
+        viewModelScope.launch { repository.reset(id) }
+    }
+
+    fun delete(id: Long) {
+        viewModelScope.launch { repository.deleteCounter(id) }
+    }
+
     companion object {
         fun factory(repository: CounterRepository): ViewModelProvider.Factory = viewModelFactory {
             initializer { CountersViewModel(repository) }
