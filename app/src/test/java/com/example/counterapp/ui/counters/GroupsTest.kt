@@ -24,7 +24,7 @@ class GroupsTest : ScreenTest() {
         field("Nom").performTextReplacement("Sport")
         dialogButton("Enregistrer").performClick()
 
-        chooseOption("Options du groupe Sport", "Renommer")
+        chooseOption("Options du groupe Sport", "Modifier")
         field("Nom").performTextReplacement("Santé")
         dialogButton("Enregistrer").performClick()
 

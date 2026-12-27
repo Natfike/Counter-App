@@ -25,6 +25,7 @@ import com.example.counterapp.data.CounterRepository
 import com.example.counterapp.data.backup.BackupFiles
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
+import com.example.counterapp.data.local.PageEntity
 import com.example.counterapp.data.inMemoryDatabase
 import com.example.counterapp.ui.theme.CounterAppTheme
 import kotlinx.coroutines.flow.first
@@ -95,6 +96,8 @@ abstract class ScreenTest {
     protected fun counters(): List<CounterEntity> = runBlocking { repository.counters.first() }
 
     protected fun groups(): List<GroupEntity> = runBlocking { repository.groups.first() }
+
+    protected fun pages(): List<PageEntity> = runBlocking { repository.pages.first() }
 
     protected fun waitFor(condition: () -> Boolean) = compose.waitUntil(5_000) {
         // Lets the main thread run, since pending work may need it before reaching the database.

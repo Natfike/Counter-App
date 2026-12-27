@@ -1,49 +1,50 @@
 package com.example.counterapp.ui.counters
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.counterapp.R
 
 enum class ScreenDialog {
     CREATE_COUNTER, EDIT_COUNTER, RESET_COUNTER, DELETE_COUNTER,
-    CREATE_GROUP, RENAME_GROUP, DELETE_GROUP,
+    CREATE_GROUP, EDIT_GROUP, DELETE_GROUP,
+    CREATE_PAGE, RENAME_PAGE, DELETE_PAGE,
 }
 
-/** Shows [dialog]; [targetId] is the counter or group it applies to, if any. */
+/** Shows [dialog]; [targetId] is the counter, group or page it applies to, if any. */
 @Composable
 fun ScreenDialogs(
     dialog: ScreenDialog,
     targetId: Long?,
-    state: CountersUiState,
+    pages: List<PageContent>,
+    currentPage: PageContent,
     viewModel: CountersViewModel,
     onDismiss: () -> Unit,
 ) {
-    // Null while the list reloads after a rotation: the dialog then appears a moment later.
-    val counter = state.sections.firstNotNullOfOrNull { section ->
-        section.counters.find { it.id == targetId }
+    val counter = pages.firstNotNullOfOrNull { page -> page.counters.find { it.id == targetId } }
+    val group = pages.firstNotNullOfOrNull { page -> page.groups.find { it.id == targetId } }
+    val page = pages.find { it.page.id == targetId }
+
+    /** Closes the dialog once the chosen action has started. */
+    fun closing(action: () -> Unit) {
+        action()
+        onDismiss()
     }
-    val group = state.groups.find { it.id == targetId }
 
     when (dialog) {
-        ScreenDialog.CREATE_COUNTER -> if (!state.isLoading) {
-            CounterFormDialog(
-                counter = null,
-                groups = state.groups,
-                onSave = {
-                    viewModel.addCounter(it)
-                    onDismiss()
-                },
-                onDismiss = onDismiss,
-            )
-        }
+        ScreenDialog.CREATE_COUNTER -> CounterFormDialog(
+            counter = null,
+            pages = pages,
+            initialPageId = currentPage.page.id,
+            onSave = { closing { viewModel.addCounter(it) } },
+            onDismiss = onDismiss,
+        )
         ScreenDialog.EDIT_COUNTER -> if (counter != null) {
             CounterFormDialog(
                 counter = counter,
-                groups = state.groups,
-                onSave = {
-                    viewModel.updateCounter(counter.id, it)
-                    onDismiss()
-                },
+                pages = pages,
+                initialPageId = counter.pageId,
+                onSave = { closing { viewModel.updateCounter(counter.id, it) } },
                 onDismiss = onDismiss,
             )
         }
@@ -52,10 +53,7 @@ fun ScreenDialogs(
                 title = stringResource(R.string.reset_title),
                 message = stringResource(R.string.reset_message, counter.name),
                 confirmLabel = stringResource(R.string.reset),
-                onConfirm = {
-                    viewModel.reset(counter.id)
-                    onDismiss()
-                },
+                onConfirm = { closing { viewModel.reset(counter.id) } },
                 onDismiss = onDismiss,
             )
         }
@@ -64,28 +62,21 @@ fun ScreenDialogs(
                 title = stringResource(R.string.delete_title),
                 message = stringResource(R.string.delete_message, counter.name),
                 confirmLabel = stringResource(R.string.delete),
-                onConfirm = {
-                    viewModel.delete(counter.id)
-                    onDismiss()
-                },
+                onConfirm = { closing { viewModel.delete(counter.id) } },
                 onDismiss = onDismiss,
             )
         }
-        ScreenDialog.CREATE_GROUP -> GroupNameDialog(
-            group = null,
-            onSave = {
-                viewModel.addGroup(it)
-                onDismiss()
-            },
+        ScreenDialog.CREATE_GROUP -> NameDialog(
+            title = stringResource(R.string.new_group),
+            initialName = "",
+            onSave = { closing { viewModel.addGroup(currentPage.page.id, it) } },
             onDismiss = onDismiss,
         )
-        ScreenDialog.RENAME_GROUP -> if (group != null) {
-            GroupNameDialog(
+        ScreenDialog.EDIT_GROUP -> if (group != null) {
+            EditGroupDialog(
                 group = group,
-                onSave = {
-                    viewModel.renameGroup(group.id, it)
-                    onDismiss()
-                },
+                pages = pages.map { it.page },
+                onSave = { name, pageId -> closing { viewModel.updateGroup(group.id, name, pageId) } },
                 onDismiss = onDismiss,
             )
         }
@@ -94,10 +85,35 @@ fun ScreenDialogs(
                 title = stringResource(R.string.delete_group_title),
                 message = stringResource(R.string.delete_group_message, group.name),
                 confirmLabel = stringResource(R.string.delete),
-                onConfirm = {
-                    viewModel.deleteGroup(group.id)
-                    onDismiss()
+                onConfirm = { closing { viewModel.deleteGroup(group.id) } },
+                onDismiss = onDismiss,
+            )
+        }
+        ScreenDialog.CREATE_PAGE -> NameDialog(
+            title = stringResource(R.string.new_page),
+            initialName = "",
+            onSave = { closing { viewModel.addPage(it) } },
+            onDismiss = onDismiss,
+        )
+        ScreenDialog.RENAME_PAGE -> if (page != null) {
+            NameDialog(
+                title = stringResource(R.string.rename_page),
+                initialName = page.page.name,
+                onSave = { closing { viewModel.renamePage(page.page.id, it) } },
+                onDismiss = onDismiss,
+            )
+        }
+        ScreenDialog.DELETE_PAGE -> if (page != null) {
+            val count = page.counters.size
+            ConfirmDialog(
+                title = stringResource(R.string.delete_page_title, page.page.name),
+                message = if (count == 0) {
+                    stringResource(R.string.delete_empty_page_message)
+                } else {
+                    pluralStringResource(R.plurals.delete_page_message, count, count)
                 },
+                confirmLabel = stringResource(R.string.delete),
+                onConfirm = { closing { viewModel.deletePage(page.page.id) } },
                 onDismiss = onDismiss,
             )
         }

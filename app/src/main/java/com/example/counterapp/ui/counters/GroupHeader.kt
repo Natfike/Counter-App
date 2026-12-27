@@ -28,7 +28,7 @@ fun GroupHeader(
     group: GroupEntity,
     total: Long,
     onToggle: () -> Unit,
-    onRename: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     /** When set, arrows to move the item replace its usual actions. */
@@ -73,7 +73,7 @@ fun GroupHeader(
             OptionsMenu(
                 description = stringResource(R.string.group_options, group.name),
                 options = listOf(
-                    MenuOption(R.string.rename, onRename),
+                    MenuOption(R.string.edit, onEdit),
                     MenuOption(R.string.delete, onDelete),
                 ),
             )

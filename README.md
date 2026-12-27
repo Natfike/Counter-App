@@ -4,10 +4,11 @@ Application Android pour tenir plusieurs compteurs, entièrement hors ligne.
 
 ## Fonctionnalités
 
+- Pages, affichées en onglets, contenant chacune ses groupes et ses compteurs
 - Compteurs avec un nom, une couleur et un pas (de combien avance chaque appui)
 - Valeurs négatives et remise à zéro
 - Groupes repliables, avec le total de leurs compteurs
-- Ordre des compteurs et des groupes modifiable
+- Ordre des pages, des groupes et des compteurs modifiable
 - Export et import d'une sauvegarde dans un fichier JSON
 - Thèmes clair et sombre
 

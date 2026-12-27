@@ -12,7 +12,7 @@ class CountersScreenTest : ScreenTest() {
     @Test
     fun empty_list_shows_a_message() {
         showScreen()
-        node(hasText("Aucun compteur pour le moment.\nAppuie sur + pour en créer un."))
+        node(hasText("Aucun compteur dans cette page.\nAppuie sur + pour en créer un."))
     }
 
     @Test

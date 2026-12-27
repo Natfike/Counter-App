@@ -2,6 +2,7 @@ package com.example.counterapp.ui.counters
 
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
+import com.example.counterapp.data.local.PageEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -41,6 +42,20 @@ class CounterSectionTest {
         assertEquals(
             Long.MAX_VALUE,
             CounterSection(sport, listOf(counter(1, Long.MAX_VALUE), counter(2, 1))).total,
+        )
+    }
+
+    @Test
+    fun each_page_has_only_its_own_content() {
+        val kh = PageEntity(id = 1, name = "KH", position = 0)
+        val empty = PageEntity(id = 2, name = "Vide", position = 1)
+        val grouped = counter(1, groupId = sport.id)
+        assertEquals(
+            listOf(
+                PageContent(kh, listOf(CounterSection(sport, listOf(grouped)))),
+                PageContent(empty, emptyList()),
+            ),
+            buildPages(listOf(kh, empty), listOf(sport), listOf(grouped)),
         )
     }
 }

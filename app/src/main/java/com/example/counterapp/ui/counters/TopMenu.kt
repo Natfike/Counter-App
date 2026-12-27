@@ -15,9 +15,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Menu to export to, or import from, a file chosen with the system file picker. */
+/**
+ * Menu of the top bar: [pageOptions], then export to, or import from, a file chosen with the system
+ * file picker.
+ */
 @Composable
-fun BackupMenu(viewModel: CountersViewModel) {
+fun TopMenu(viewModel: CountersViewModel, pageOptions: List<MenuOption>) {
     val exporter = rememberLauncherForActivityResult(CreateLocalJson()) { uri ->
         if (uri != null) viewModel.exportTo(uri)
     }
@@ -35,7 +38,7 @@ fun BackupMenu(viewModel: CountersViewModel) {
 
     OptionsMenu(
         description = stringResource(R.string.more_options),
-        options = listOf(
+        options = pageOptions + listOf(
             MenuOption(R.string.export_backup) { pickFile { exporter.launch(backupFileName()) } },
             // Some file managers do not recognize JSON, so every file is offered and then checked.
             MenuOption(R.string.import_backup) { pickFile { importer.launch(arrayOf("*/*")) } },
