@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.PAGE
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.ui.theme.CounterColors
 import kotlinx.coroutines.runBlocking
@@ -30,7 +31,7 @@ class CounterEditingTest : ScreenTest() {
         waitFor { counters().size == 1 }
         val blue = CounterColors[7].color.toArgb()
         assertEquals(
-            CounterEntity(counters().single().id, "Pompes", blue, value = 0, step = 10, position = 0),
+            CounterEntity(counters().single().id, "Pompes", blue, value = 0, step = 10, position = 0, pageId = PAGE),
             counters().single(),
         )
     }
@@ -50,7 +51,7 @@ class CounterEditingTest : ScreenTest() {
 
     @Test
     fun editing_changes_the_name_and_keeps_the_value() {
-        runBlocking { repository.increment(repository.addCounter("Pompes", 0)) }
+        runBlocking { repository.increment(repository.addCounter(PAGE, "Pompes", 0)) }
         showScreen()
         chooseOption("Options de Pompes", "Modifier")
         field("Nom").performTextReplacement("Abdos")
@@ -71,7 +72,7 @@ class CounterEditingTest : ScreenTest() {
 
     @Test
     fun reset_asks_first() {
-        runBlocking { repository.increment(repository.addCounter("Pompes", 0)) }
+        runBlocking { repository.increment(repository.addCounter(PAGE, "Pompes", 0)) }
         showScreen()
         chooseOption("Options de Pompes", "Remettre à zéro")
         dialogButton("Annuler").performClick()
@@ -85,7 +86,7 @@ class CounterEditingTest : ScreenTest() {
 
     @Test
     fun delete_asks_first() {
-        runBlocking { repository.addCounter("Pompes", 0) }
+        runBlocking { repository.addCounter(PAGE, "Pompes", 0) }
         showScreen()
         chooseOption("Options de Pompes", "Supprimer")
         dialogButton("Annuler").performClick()

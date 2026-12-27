@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.PAGE
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +16,7 @@ import org.junit.runner.RunWith
 class ReorderingTest : ScreenTest() {
     @Test
     fun arrows_move_a_counter_and_stop_at_both_ends() {
-        runBlocking { listOf("A", "B").forEach { repository.addCounter(it, 0) } }
+        runBlocking { listOf("A", "B").forEach { repository.addCounter(PAGE, it, 0) } }
         showScreen()
         click("Réorganiser")
         node(hasContentDescription("Monter A")).assertIsNotEnabled()
@@ -29,8 +30,8 @@ class ReorderingTest : ScreenTest() {
     @Test
     fun arrows_move_a_group_with_its_counters() {
         runBlocking {
-            repository.addCounter("Pompes", 0, groupId = repository.addGroup("Sport"))
-            repository.addGroup("Maison")
+            repository.addCounter(PAGE, "Pompes", 0, groupId = repository.addGroup(PAGE, "Sport"))
+            repository.addGroup(PAGE, "Maison")
         }
         showScreen()
         click("Réorganiser")
@@ -42,7 +43,7 @@ class ReorderingTest : ScreenTest() {
 
     @Test
     fun counting_is_hidden_until_reordering_is_done() {
-        runBlocking { repository.addCounter("A", 0) }
+        runBlocking { repository.addCounter(PAGE, "A", 0) }
         showScreen()
         click("Réorganiser")
         waitUntilGone(hasContentDescription("Augmenter A"))

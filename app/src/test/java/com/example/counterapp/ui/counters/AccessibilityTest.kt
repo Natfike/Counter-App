@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.PAGE
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +21,7 @@ import org.robolectric.annotation.Config
 class AccessibilityTest : ScreenTest() {
     @Test
     fun new_value_is_announced() {
-        runBlocking { repository.increment(repository.addCounter("Pompes", 0, step = 42)) }
+        runBlocking { repository.increment(repository.addCounter(PAGE, "Pompes", 0, step = 42)) }
         showScreen()
         node(hasText("42")).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
@@ -32,7 +33,7 @@ class AccessibilityTest : ScreenTest() {
     fun counting_still_fits_a_small_screen_with_the_largest_text() {
         RuntimeEnvironment.setFontScale(2f)
         val name = "Un nom de compteur particulièrement long"
-        runBlocking { repository.increment(repository.addCounter(name, 0, step = 1_234_567_890)) }
+        runBlocking { repository.increment(repository.addCounter(PAGE, name, 0, step = 1_234_567_890)) }
         showScreen()
         node(hasText(name)).assertIsDisplayed()
         node(hasText("1,234,567,890")).assertIsDisplayed()

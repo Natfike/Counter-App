@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: CountersViewModel by viewModels {
         CountersViewModel.factory(
             (application as CounterApplication).repository,
-            BackupFiles(applicationContext.contentResolver),
+            BackupFiles(contentResolver, getString(R.string.default_page_name)),
         )
     }
 

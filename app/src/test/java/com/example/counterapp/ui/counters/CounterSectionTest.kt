@@ -6,10 +6,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CounterSectionTest {
-    private val sport = GroupEntity(id = 1, name = "Sport", position = 0)
+    private val sport = GroupEntity(id = 1, name = "Sport", position = 0, pageId = 1)
 
     private fun counter(id: Long, value: Long = 0, groupId: Long? = null) =
-        CounterEntity(id = id, name = "C$id", color = 0, value = value, position = 0, groupId = groupId)
+        CounterEntity(id = id, name = "C$id", color = 0, value = value, position = 0, pageId = 1, groupId = groupId)
 
     @Test
     fun empty_groups_are_kept_and_ungrouped_counters_come_last() {

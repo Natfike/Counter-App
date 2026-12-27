@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.PAGE
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -33,8 +34,8 @@ class GroupsTest : ScreenTest() {
     @Test
     fun counter_moves_to_the_group_chosen_in_its_form() {
         val group = runBlocking {
-            repository.addCounter("Pompes", 0)
-            repository.addGroup("Sport")
+            repository.addCounter(PAGE, "Pompes", 0)
+            repository.addGroup(PAGE, "Sport")
         }
         showScreen()
         chooseOption("Options de Pompes", "Modifier")
@@ -48,10 +49,10 @@ class GroupsTest : ScreenTest() {
     @Test
     fun group_shows_its_total_and_stays_folded() {
         runBlocking {
-            val group = repository.addGroup("Sport")
-            repository.increment(repository.addCounter("Pompes", 0, step = 10, groupId = group))
-            repository.decrement(repository.addCounter("Abdos", 0, step = 3, groupId = group))
-            repository.increment(repository.addCounter("Cafés", 0, step = 100))
+            val group = repository.addGroup(PAGE, "Sport")
+            repository.increment(repository.addCounter(PAGE, "Pompes", 0, step = 10, groupId = group))
+            repository.decrement(repository.addCounter(PAGE, "Abdos", 0, step = 3, groupId = group))
+            repository.increment(repository.addCounter(PAGE, "Cafés", 0, step = 100))
         }
         showScreen()
         node(hasText("Total : 7"))
@@ -67,7 +68,7 @@ class GroupsTest : ScreenTest() {
 
     @Test
     fun deleting_a_group_keeps_its_counters() {
-        runBlocking { repository.addCounter("Pompes", 0, groupId = repository.addGroup("Sport")) }
+        runBlocking { repository.addCounter(PAGE, "Pompes", 0, groupId = repository.addGroup(PAGE, "Sport")) }
         showScreen()
         chooseOption("Options du groupe Sport", "Supprimer")
         dialogButton("Supprimer").performClick()

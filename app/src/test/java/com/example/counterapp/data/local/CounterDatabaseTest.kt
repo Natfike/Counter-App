@@ -1,55 +1,116 @@
 package com.example.counterapp.data.local
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class CounterDatabaseTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private var database = CounterDatabase.create(context)
+    private var opened: CounterDatabase? = null
+
+    private fun open() = CounterDatabase.create(context).also { opened = it }
 
     @After
     fun tearDown() {
-        database.close()
+        opened?.close()
         context.deleteDatabase(CounterDatabase.FILE_NAME)
     }
 
     @Test
     fun data_survives_closing_and_reopening_the_app() = runBlocking {
-        val groupId = database.groupDao()
-            .insert(GroupEntity(name = "Sport", position = 0, collapsed = true))
+        val first = open()
+        val pageId = first.pageDao().insert(PageEntity(name = "KH", position = 1))
+        val group = GroupEntity(name = "Sport", position = 0, collapsed = true, pageId = pageId)
+        val groupId = first.groupDao().insert(group)
         val counter = CounterEntity(
             name = "Pompes", color = 0xFF112233.toInt(), value = -42, step = 5, position = 0,
-            groupId = groupId,
+            pageId = pageId, groupId = groupId,
         )
-        val id = database.counterDao().insert(counter)
+        val id = first.counterDao().insert(counter)
+        first.close()
 
-        database.close()
-        database = CounterDatabase.create(context)
-
-        assertEquals(listOf(counter.copy(id = id)), database.counterDao().observeAll().first())
-        assertEquals(
-            listOf(GroupEntity(groupId, "Sport", position = 0, collapsed = true)),
-            database.groupDao().findAll(),
-        )
+        val second = open()
+        assertEquals(listOf("Principal", "KH"), second.pageDao().findAll().map { it.name })
+        assertEquals(listOf(group.copy(id = groupId)), second.groupDao().findAll())
+        assertEquals(listOf(counter.copy(id = id)), second.counterDao().observeAll().first())
     }
 
     @Test
     fun foreign_key_clears_the_group_of_its_counters() = runBlocking {
-        val groupId = database.groupDao().insert(GroupEntity(name = "Sport", position = 0))
-        val id = database.counterDao()
-            .insert(CounterEntity(name = "Pompes", color = 0, position = 0, groupId = groupId))
-
+        val database = open()
+        val groupId = database.groupDao()
+            .insert(GroupEntity(name = "Sport", position = 0, pageId = 1))
+        val id = database.counterDao().insert(
+            CounterEntity(name = "Pompes", color = 0, position = 0, pageId = 1, groupId = groupId),
+        )
         database.groupDao().delete(groupId)
-
         assertNull(database.counterDao().find(id)!!.groupId)
+    }
+
+    @Test
+    fun updating_from_version_1_keeps_everything_in_a_first_page() = runBlocking {
+        createVersion1 { db ->
+            db.execSQL("INSERT INTO groups VALUES (5, 'Sport', 0, 1)")
+            db.execSQL("INSERT INTO counters VALUES (7, 'Pompes', -9, -42, 5, 0, 5)")
+            db.execSQL("INSERT INTO counters VALUES (8, 'Cafés', -9, 3, 1, 0, NULL)")
+        }
+
+        // Room also checks here that the updated tables have exactly the expected structure.
+        val database = open()
+
+        assertEquals(listOf(PageEntity(1, "Principal", 0)), database.pageDao().findAll())
+        assertEquals(
+            listOf(GroupEntity(5, "Sport", 0, collapsed = true, pageId = 1)),
+            database.groupDao().findAll(),
+        )
+        assertEquals(
+            listOf(
+                CounterEntity(7, "Pompes", -9, -42, 5, 0, pageId = 1, groupId = 5),
+                CounterEntity(8, "Cafés", -9, 3, 1, 0, pageId = 1, groupId = null),
+            ),
+            database.counterDao().findAll(),
+        )
+        // Deleting a page must also work on tables that were updated rather than created.
+        database.pageDao().delete(1)
+        assertTrue(database.groupDao().findAll().isEmpty())
+        assertTrue(database.counterDao().findAll().isEmpty())
+    }
+
+    /** Builds the old database from the schema file that was published with it. */
+    private fun createVersion1(fill: (SQLiteDatabase) -> Unit) {
+        val schema = JSONObject(
+            File("schemas/com.example.counterapp.data.local.CounterDatabase/1.json").readText(),
+        ).getJSONObject("database")
+        val file = context.getDatabasePath(CounterDatabase.FILE_NAME)
+        file.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            val entities = schema.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) {
+                    val sql = indices.getJSONObject(j).getString("createSql")
+                    db.execSQL(sql.replace("\${TABLE_NAME}", table))
+                }
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.version = 1
+            fill(db)
+        }
     }
 }

@@ -14,20 +14,23 @@ interface GroupDao {
     @Query("SELECT * FROM groups ORDER BY position, id")
     suspend fun findAll(): List<GroupEntity>
 
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM groups")
-    suspend fun nextPosition(): Int
+    @Query("SELECT * FROM groups WHERE id = :id")
+    suspend fun find(id: Long): GroupEntity?
 
-    @Query("DELETE FROM groups")
-    suspend fun deleteAll()
+    @Query("SELECT * FROM groups WHERE pageId = :pageId ORDER BY position, id")
+    suspend fun findByPage(pageId: Long): List<GroupEntity>
+
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM groups WHERE pageId = :pageId")
+    suspend fun nextPosition(pageId: Long): Int
 
     @Insert
     suspend fun insert(group: GroupEntity): Long
 
     @Update
-    suspend fun updateAll(groups: List<GroupEntity>)
+    suspend fun update(group: GroupEntity)
 
-    @Query("UPDATE groups SET name = :name WHERE id = :id")
-    suspend fun rename(id: Long, name: String)
+    @Update
+    suspend fun updateAll(groups: List<GroupEntity>)
 
     @Query("UPDATE groups SET collapsed = :collapsed WHERE id = :id")
     suspend fun setCollapsed(id: Long, collapsed: Boolean)

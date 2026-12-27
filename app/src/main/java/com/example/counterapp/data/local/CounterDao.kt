@@ -15,17 +15,17 @@ interface CounterDao {
     suspend fun find(id: Long): CounterEntity?
 
     // "IS" rather than "=" so that a null groupId matches ungrouped counters.
-    @Query("SELECT * FROM counters WHERE groupId IS :groupId ORDER BY position, id")
-    suspend fun findByGroup(groupId: Long?): List<CounterEntity>
+    @Query("SELECT * FROM counters WHERE pageId = :pageId AND groupId IS :groupId ORDER BY position, id")
+    suspend fun findSiblings(pageId: Long, groupId: Long?): List<CounterEntity>
 
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM counters WHERE groupId IS :groupId")
-    suspend fun nextPosition(groupId: Long?): Int
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM counters WHERE pageId = :pageId AND groupId IS :groupId")
+    suspend fun nextPosition(pageId: Long, groupId: Long?): Int
 
     @Query("SELECT * FROM counters ORDER BY position, id")
     suspend fun findAll(): List<CounterEntity>
 
-    @Query("DELETE FROM counters")
-    suspend fun deleteAll()
+    @Query("UPDATE counters SET pageId = :pageId WHERE groupId = :groupId")
+    suspend fun moveGroupToPage(groupId: Long, pageId: Long)
 
     @Insert
     suspend fun insert(counter: CounterEntity): Long

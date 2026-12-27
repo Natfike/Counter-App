@@ -1,12 +1,9 @@
 package com.example.counterapp.data
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.counterapp.data.backup.Backup
 import com.example.counterapp.data.backup.BackupCounter
-import com.example.counterapp.data.local.CounterDatabase
+import com.example.counterapp.data.backup.BackupPage
 import com.example.counterapp.data.local.CounterEntity
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -21,10 +18,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CounterRepositoryTest {
-    private val database = Room.inMemoryDatabaseBuilder(
-        ApplicationProvider.getApplicationContext<Context>(),
-        CounterDatabase::class.java,
-    ).build()
+    private val database = inMemoryDatabase()
     private val repository = CounterRepository(database)
 
     @After
@@ -40,20 +34,20 @@ class CounterRepositoryTest {
 
     @Test
     fun new_counter_starts_at_zero_with_a_trimmed_name() = runBlocking {
-        val id = repository.addCounter("  Cafés ", color = 7)
-        assertEquals(CounterEntity(id, "Cafés", 7, value = 0, step = 1, position = 0), counter(id))
+        val id = repository.addCounter(PAGE, "  Cafés ", color = 7)
+        assertEquals(CounterEntity(id, "Cafés", 7, value = 0, step = 1, position = 0, pageId = PAGE), counter(id))
     }
 
     @Test
     fun blank_names_and_invalid_steps_are_rejected() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { repository.addCounter("  ", 0) }
+            runBlocking { repository.addCounter(PAGE, "  ", 0) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { repository.addCounter("A", 0, step = 0) }
+            runBlocking { repository.addCounter(PAGE, "A", 0, step = 0) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { repository.addGroup("") }
+            runBlocking { repository.addGroup(PAGE, "") }
         }
         runBlocking {
             assertTrue(repository.counters.first().isEmpty())
@@ -63,7 +57,7 @@ class CounterRepositoryTest {
 
     @Test
     fun counting_uses_the_step_and_can_go_below_zero() = runBlocking {
-        val id = repository.addCounter("A", 0, step = 5)
+        val id = repository.addCounter(PAGE, "A", 0, step = 5)
         repository.increment(id)
         assertEquals(5, counter(id).value)
         repeat(3) { repository.decrement(id) }
@@ -72,14 +66,14 @@ class CounterRepositoryTest {
 
     @Test
     fun simultaneous_taps_are_all_counted() = runBlocking {
-        val id = repository.addCounter("A", 0)
+        val id = repository.addCounter(PAGE, "A", 0)
         List(50) { async { repository.increment(id) } }.awaitAll()
         assertEquals(50, counter(id).value)
     }
 
     @Test
     fun value_stops_at_the_limits_of_long() = runBlocking {
-        val id = repository.addCounter("A", 0, step = Long.MAX_VALUE)
+        val id = repository.addCounter(PAGE, "A", 0, step = Long.MAX_VALUE)
         repeat(2) { repository.increment(id) }
         assertEquals(Long.MAX_VALUE, counter(id).value)
         repeat(3) { repository.decrement(id) }
@@ -88,8 +82,8 @@ class CounterRepositoryTest {
 
     @Test
     fun reset_only_affects_one_counter() = runBlocking {
-        val a = repository.addCounter("A", 0)
-        val b = repository.addCounter("B", 0)
+        val a = repository.addCounter(PAGE, "A", 0)
+        val b = repository.addCounter(PAGE, "B", 0)
         repository.increment(a)
         repository.increment(b)
         repository.reset(a)
@@ -99,32 +93,32 @@ class CounterRepositoryTest {
 
     @Test
     fun editing_keeps_the_value_and_moves_to_the_end_of_the_new_group() = runBlocking {
-        val group = repository.addGroup("G")
-        repository.addCounter("Existing", 0, groupId = group)
-        val id = repository.addCounter("A", 0)
+        val group = repository.addGroup(PAGE, "G")
+        repository.addCounter(PAGE, "Existing", 0, groupId = group)
+        val id = repository.addCounter(PAGE, "A", 0)
         repository.increment(id)
 
-        repository.updateCounter(id, "B", color = 9, step = 3, groupId = group)
+        repository.updateCounter(id, "B", color = 9, step = 3, pageId = PAGE, groupId = group)
 
-        assertEquals(CounterEntity(id, "B", 9, value = 1, step = 3, position = 1, groupId = group), counter(id))
+        assertEquals(CounterEntity(id, "B", 9, value = 1, step = 3, position = 1, pageId = PAGE, groupId = group), counter(id))
         assertEquals(listOf("Existing", "B"), namesIn(group))
     }
 
     @Test
     fun deleting_removes_only_that_counter() = runBlocking {
-        val a = repository.addCounter("A", 0)
-        repository.addCounter("B", 0)
+        val a = repository.addCounter(PAGE, "A", 0)
+        repository.addCounter(PAGE, "B", 0)
         repository.deleteCounter(a)
         assertEquals(listOf("B"), namesIn(null))
     }
 
     @Test
     fun counters_move_within_their_group_and_stop_at_the_ends() = runBlocking {
-        val group = repository.addGroup("G")
-        val a = repository.addCounter("A", 0)
-        repository.addCounter("Other", 0, groupId = group)
-        repository.addCounter("B", 0)
-        val c = repository.addCounter("C", 0)
+        val group = repository.addGroup(PAGE, "G")
+        val a = repository.addCounter(PAGE, "A", 0)
+        repository.addCounter(PAGE, "Other", 0, groupId = group)
+        repository.addCounter(PAGE, "B", 0)
+        val c = repository.addCounter(PAGE, "C", 0)
 
         repository.moveCounter(c, MoveDirection.UP)
         assertEquals(listOf("A", "C", "B"), namesIn(null))
@@ -137,9 +131,9 @@ class CounterRepositoryTest {
 
     @Test
     fun groups_can_be_renamed_collapsed_and_moved() = runBlocking {
-        val a = repository.addGroup("A")
-        val b = repository.addGroup("B")
-        repository.renameGroup(a, " Z ")
+        val a = repository.addGroup(PAGE, "A")
+        val b = repository.addGroup(PAGE, "B")
+        repository.updateGroup(a, " Z ", PAGE)
         repository.setGroupCollapsed(a, true)
         repository.moveGroup(b, MoveDirection.UP)
         repository.moveGroup(b, MoveDirection.UP)
@@ -149,11 +143,11 @@ class CounterRepositoryTest {
 
     @Test
     fun deleting_a_group_keeps_its_counters_in_order_after_ungrouped_ones() = runBlocking {
-        val group = repository.addGroup("G")
-        repository.addCounter("G1", 0, groupId = group)
-        repository.addCounter("G2", 0, groupId = group)
-        repository.addCounter("A", 0)
-        repository.addCounter("B", 0)
+        val group = repository.addGroup(PAGE, "G")
+        repository.addCounter(PAGE, "G1", 0, groupId = group)
+        repository.addCounter(PAGE, "G2", 0, groupId = group)
+        repository.addCounter(PAGE, "A", 0)
+        repository.addCounter(PAGE, "B", 0)
 
         repository.deleteGroup(group)
 
@@ -163,18 +157,18 @@ class CounterRepositoryTest {
 
     @Test
     fun importing_an_export_restores_everything_and_drops_the_rest() = runBlocking {
-        val sport = repository.addGroup("Sport")
-        val home = repository.addGroup("Maison")
+        val sport = repository.addGroup(PAGE, "Sport")
+        val home = repository.addGroup(PAGE, "Maison")
         repository.moveGroup(home, MoveDirection.UP)
         repository.setGroupCollapsed(sport, true)
-        repository.decrement(repository.addCounter("Pompes", 7, step = 5, groupId = sport))
-        val second = repository.addCounter("Abdos", 8, groupId = sport)
+        repository.decrement(repository.addCounter(PAGE, "Pompes", 7, step = 5, groupId = sport))
+        val second = repository.addCounter(PAGE, "Abdos", 8, groupId = sport)
         repository.moveCounter(second, MoveDirection.UP)
-        repository.addCounter("Seul", 9)
+        repository.addCounter(PAGE, "Seul", 9)
         val exported = repository.exportBackup()
 
         repository.deleteGroup(sport)
-        repository.addCounter("À perdre", 0)
+        repository.addCounter(PAGE, "À perdre", 0)
         repository.importBackup(exported)
 
         assertEquals(listOf("Maison", "Sport"), groupNames())
@@ -188,9 +182,10 @@ class CounterRepositoryTest {
 
     @Test
     fun failed_import_changes_nothing() = runBlocking {
-        repository.addCounter("A", 0, groupId = repository.addGroup("G"))
+        repository.addCounter(PAGE, "A", 0, groupId = repository.addGroup(PAGE, "G"))
         val before = repository.exportBackup()
-        val broken = Backup(1, emptyList(), listOf(BackupCounter("B", 0, 0, 1, groupId = 99)))
+        val pages = listOf(BackupPage(1, "P"))
+        val broken = Backup(2, pages, emptyList(), listOf(BackupCounter("B", 0, 0, 1, 1, groupId = 99)))
 
         assertThrows(NoSuchElementException::class.java) {
             runBlocking { repository.importBackup(broken) }

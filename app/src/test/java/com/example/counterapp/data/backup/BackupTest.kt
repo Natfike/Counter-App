@@ -1,63 +1,92 @@
 package com.example.counterapp.data.backup
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class BackupTest {
-    private val group = BackupGroup(id = 3, name = "Santé \"été\"", collapsed = true)
-    private val counter =
-        BackupCounter("Pompes", color = -123, value = Long.MIN_VALUE, step = 5, groupId = 3)
-    private val backup = Backup(version = 1, listOf(group), listOf(counter))
+    private val pages = listOf(BackupPage(4, "KH"), BackupPage(9, "Autre"))
+    private val group = BackupGroup(id = 3, name = "Santé \"été\"", collapsed = true, pageId = 4)
+    private val counter = BackupCounter(
+        "Pompes", color = -123, value = Long.MIN_VALUE, step = 5, pageId = 4, groupId = 3,
+    )
+    private val backup = Backup(version = 2, pages, listOf(group), listOf(counter))
+
+    private fun parse(text: String) = Backup.parse(text, defaultPageName = "Principal")
 
     private fun rejected(text: String): InvalidBackupException =
-        assertThrows(InvalidBackupException::class.java) { Backup.parse(text) }
+        assertThrows(InvalidBackupException::class.java) { parse(text) }
 
     @Test
     fun json_round_trip_keeps_everything() {
-        assertEquals(backup, Backup.parse(backup.toJson()))
+        assertEquals(backup, parse(backup.toJson()))
     }
 
     @Test
-    fun published_format_can_still_be_read() {
+    fun files_made_before_pages_go_to_one_page() {
         val text = """{"version":1,"groups":[{"id":3,"name":"G","collapsed":false}],
             "counters":[{"name":"A","color":-1,"value":7,"step":1,"groupId":3},
             {"name":"B","color":-1,"value":-2,"step":4,"groupId":null}]}"""
         assertEquals(
             Backup(
-                version = 1,
-                groups = listOf(BackupGroup(3, "G", false)),
+                version = 2,
+                pages = listOf(BackupPage(1, "Principal")),
+                groups = listOf(BackupGroup(3, "G", false, pageId = 1)),
                 counters = listOf(
-                    BackupCounter("A", -1, 7, 1, 3),
-                    BackupCounter("B", -1, -2, 4, null),
+                    BackupCounter("A", -1, 7, 1, pageId = 1, groupId = 3),
+                    BackupCounter("B", -1, -2, 4, pageId = 1, groupId = null),
                 ),
             ),
-            Backup.parse(text),
+            parse(text),
+        )
+    }
+
+    @Test
+    fun current_format_can_still_be_read() {
+        val text = """{"version":2,"pages":[{"id":4,"name":"KH"}],
+            "groups":[{"id":3,"name":"G","collapsed":true,"pageId":4}],
+            "counters":[{"name":"A","color":-1,"value":7,"step":1,"pageId":4,"groupId":3}]}"""
+        assertEquals(
+            Backup(
+                version = 2,
+                pages = listOf(BackupPage(4, "KH")),
+                groups = listOf(BackupGroup(3, "G", true, pageId = 4)),
+                counters = listOf(BackupCounter("A", -1, 7, 1, pageId = 4, groupId = 3)),
+            ),
+            parse(text),
         )
     }
 
     @Test
     fun damaged_files_are_rejected() {
-        listOf("", "hello", "[]", "{}", """{"version":1}""", backup.toJson().dropLast(5))
-            .forEach { assertFalse(it, rejected(it).isTooRecent) }
+        listOf(
+            "", "hello", "[]", "{}", """{"version":1}""", """{"version":2}""",
+            backup.toJson().dropLast(5),
+        ).forEach { assertFalse(it, rejected(it).isTooRecent) }
     }
 
     @Test
     fun other_versions_are_rejected() {
-        assertTrue(rejected("""{"version":2,"items":[]}""").isTooRecent)
+        assertTrue(rejected("""{"version":3,"items":[]}""").isTooRecent)
         assertFalse(rejected(backup.copy(version = 0).toJson()).isTooRecent)
     }
 
     @Test
     fun inconsistent_content_is_rejected() {
         listOf(
+            backup.copy(pages = emptyList(), groups = emptyList(), counters = emptyList()),
+            backup.copy(pages = pages + pages.first()),
+            backup.copy(pages = listOf(BackupPage(4, " "))),
             backup.copy(groups = emptyList()),
             backup.copy(groups = listOf(group, group)),
             backup.copy(groups = listOf(group.copy(name = " "))),
+            backup.copy(groups = listOf(group.copy(pageId = 99)), counters = emptyList()),
             backup.copy(counters = listOf(counter.copy(step = 0))),
             backup.copy(counters = listOf(counter.copy(name = ""))),
+            backup.copy(counters = listOf(counter.copy(pageId = 99, groupId = null))),
+            backup.copy(counters = listOf(counter.copy(pageId = 9))),
         ).forEach { rejected(it.toJson()) }
     }
 }

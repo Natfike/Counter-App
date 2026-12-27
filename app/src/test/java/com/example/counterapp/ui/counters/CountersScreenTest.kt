@@ -2,6 +2,7 @@ package com.example.counterapp.ui.counters
 
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.PAGE
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +17,7 @@ class CountersScreenTest : ScreenTest() {
 
     @Test
     fun buttons_change_the_value_by_the_step() {
-        runBlocking { repository.addCounter("Pompes", 0, step = 5) }
+        runBlocking { repository.addCounter(PAGE, "Pompes", 0, step = 5) }
         showScreen()
         click("Augmenter Pompes")
         node(hasText("5"))

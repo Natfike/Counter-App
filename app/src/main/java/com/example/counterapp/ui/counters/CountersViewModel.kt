@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -56,10 +57,10 @@ class CountersViewModel(
     fun decrement(id: Long) = launch { repository.decrement(id) }
 
     fun addCounter(form: CounterForm) =
-        launch { repository.addCounter(form.name, form.color, form.step, form.groupId) }
+        launch { repository.addCounter(firstPageId(), form.name, form.color, form.step, form.groupId) }
 
     fun updateCounter(id: Long, form: CounterForm) =
-        launch { repository.updateCounter(id, form.name, form.color, form.step, form.groupId) }
+        launch { repository.updateCounter(id, form.name, form.color, form.step, firstPageId(), form.groupId) }
 
     fun reset(id: Long) = launch { repository.reset(id) }
 
@@ -68,9 +69,9 @@ class CountersViewModel(
     fun moveCounter(id: Long, direction: MoveDirection) =
         launch { repository.moveCounter(id, direction) }
 
-    fun addGroup(name: String) = launch { repository.addGroup(name) }
+    fun addGroup(name: String) = launch { repository.addGroup(firstPageId(), name) }
 
-    fun renameGroup(id: Long, name: String) = launch { repository.renameGroup(id, name) }
+    fun renameGroup(id: Long, name: String) = launch { repository.updateGroup(id, name, firstPageId()) }
 
     fun setGroupCollapsed(id: Long, collapsed: Boolean) =
         launch { repository.setGroupCollapsed(id, collapsed) }
@@ -116,6 +117,8 @@ class CountersViewModel(
     }
 
     fun reportNoFilePicker() = launch { _messages.send(R.string.no_file_picker) }
+
+    private suspend fun firstPageId(): Long = repository.pages.first().first().id
 
     private fun launch(action: suspend () -> Unit) {
         viewModelScope.launch { action() }

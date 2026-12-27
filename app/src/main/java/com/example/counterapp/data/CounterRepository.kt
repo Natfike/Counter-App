@@ -5,49 +5,93 @@ import com.example.counterapp.data.backup.Backup
 import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
+import com.example.counterapp.data.local.PageEntity
 import kotlinx.coroutines.flow.Flow
 
+/** Toward the start of the list ([UP], or left for pages) or toward its end. */
 enum class MoveDirection(val offset: Int) { UP(-1), DOWN(1) }
 
-/** Single entry point to the counters and groups stored on the device. */
+/** Single entry point to the pages, groups and counters stored on the device. */
 class CounterRepository(private val database: CounterDatabase) {
-    private val counterDao = database.counterDao()
+    private val pageDao = database.pageDao()
     private val groupDao = database.groupDao()
+    private val counterDao = database.counterDao()
 
-    val counters: Flow<List<CounterEntity>> = counterDao.observeAll()
+    val pages: Flow<List<PageEntity>> = pageDao.observeAll()
     val groups: Flow<List<GroupEntity>> = groupDao.observeAll()
+    val counters: Flow<List<CounterEntity>> = counterDao.observeAll()
 
-    suspend fun addCounter(name: String, color: Int, step: Long = 1, groupId: Long? = null): Long {
+    suspend fun addPage(name: String): Long {
+        val validName = validName(name)
+        return database.withTransaction {
+            pageDao.insert(PageEntity(name = validName, position = pageDao.nextPosition()))
+        }
+    }
+
+    suspend fun renamePage(id: Long, name: String) = pageDao.rename(id, validName(name))
+
+    /** Deletes a page with all its groups and counters, unless it is the last page. */
+    suspend fun deletePage(id: Long) = database.withTransaction {
+        if (pageDao.findAll().size > 1) pageDao.delete(id)
+    }
+
+    suspend fun movePage(id: Long, direction: MoveDirection) = database.withTransaction {
+        val pages = pageDao.findAll()
+        val moved = pages.moved(pages.indexOfFirst { it.id == id }, direction)
+        pageDao.updateAll(moved.mapIndexed { index, item -> item.copy(position = index) })
+    }
+
+    suspend fun addCounter(
+        pageId: Long,
+        name: String,
+        color: Int,
+        step: Long = 1,
+        groupId: Long? = null,
+    ): Long {
         val validName = validName(name)
         requireValidStep(step)
         return database.withTransaction {
+            requireSamePage(groupId, pageId)
             counterDao.insert(
                 CounterEntity(
                     name = validName,
                     color = color,
                     step = step,
+                    pageId = pageId,
                     groupId = groupId,
-                    position = counterDao.nextPosition(groupId),
+                    position = counterDao.nextPosition(pageId, groupId),
                 ),
             )
         }
     }
 
-    /** Edits a counter without touching its value. Changing group puts it last in the new one. */
-    suspend fun updateCounter(id: Long, name: String, color: Int, step: Long, groupId: Long?) {
+    /** Edits a counter without touching its value. Changing place puts it last in the new one. */
+    suspend fun updateCounter(
+        id: Long,
+        name: String,
+        color: Int,
+        step: Long,
+        pageId: Long,
+        groupId: Long?,
+    ) {
         val validName = validName(name)
         requireValidStep(step)
         database.withTransaction {
             val counter = counterDao.find(id) ?: return@withTransaction
-            val position =
-                if (counter.groupId == groupId) counter.position else counterDao.nextPosition(groupId)
+            requireSamePage(groupId, pageId)
+            val staysInPlace = counter.pageId == pageId && counter.groupId == groupId
             counterDao.update(
                 counter.copy(
                     name = validName,
                     color = color,
                     step = step,
+                    pageId = pageId,
                     groupId = groupId,
-                    position = position,
+                    position = if (staysInPlace) {
+                        counter.position
+                    } else {
+                        counterDao.nextPosition(pageId, groupId)
+                    },
                 ),
             )
         }
@@ -64,49 +108,83 @@ class CounterRepository(private val database: CounterDatabase) {
     /** Swaps a counter with its neighbor in the same group; does nothing at either end. */
     suspend fun moveCounter(id: Long, direction: MoveDirection) = database.withTransaction {
         val counter = counterDao.find(id) ?: return@withTransaction
-        val siblings = counterDao.findByGroup(counter.groupId)
+        val siblings = counterDao.findSiblings(counter.pageId, counter.groupId)
         val moved = siblings.moved(siblings.indexOfFirst { it.id == id }, direction)
         counterDao.updateAll(moved.mapIndexed { index, item -> item.copy(position = index) })
     }
 
-    suspend fun addGroup(name: String): Long {
+    suspend fun addGroup(pageId: Long, name: String): Long {
         val validName = validName(name)
         return database.withTransaction {
-            groupDao.insert(GroupEntity(name = validName, position = groupDao.nextPosition()))
+            groupDao.insert(
+                GroupEntity(
+                    name = validName,
+                    pageId = pageId,
+                    position = groupDao.nextPosition(pageId),
+                ),
+            )
         }
     }
 
-    suspend fun renameGroup(id: Long, name: String) = groupDao.rename(id, validName(name))
+    /** Edits a group. Changing page takes its counters along and puts it last in the new page. */
+    suspend fun updateGroup(id: Long, name: String, pageId: Long) {
+        val validName = validName(name)
+        database.withTransaction {
+            val group = groupDao.find(id) ?: return@withTransaction
+            if (group.pageId == pageId) {
+                groupDao.update(group.copy(name = validName))
+            } else {
+                groupDao.update(
+                    group.copy(
+                        name = validName,
+                        pageId = pageId,
+                        position = groupDao.nextPosition(pageId),
+                    ),
+                )
+                counterDao.moveGroupToPage(groupId = id, pageId = pageId)
+            }
+        }
+    }
 
     suspend fun setGroupCollapsed(id: Long, collapsed: Boolean) =
         groupDao.setCollapsed(id, collapsed)
 
-    /** Deletes a group but keeps its counters, appended in order to the ungrouped ones. */
+    /** Deletes a group but keeps its counters, after the ungrouped ones of the same page. */
     suspend fun deleteGroup(id: Long) = database.withTransaction {
-        val first = counterDao.nextPosition(null)
-        val released = counterDao.findByGroup(id)
+        val group = groupDao.find(id) ?: return@withTransaction
+        val first = counterDao.nextPosition(group.pageId, null)
+        val released = counterDao.findSiblings(group.pageId, id)
             .mapIndexed { index, item -> item.copy(groupId = null, position = first + index) }
         counterDao.updateAll(released)
         groupDao.delete(id)
     }
 
+    /** Swaps a group with its neighbor in the same page; does nothing at either end. */
     suspend fun moveGroup(id: Long, direction: MoveDirection) = database.withTransaction {
-        val groups = groupDao.findAll()
-        val moved = groups.moved(groups.indexOfFirst { it.id == id }, direction)
+        val group = groupDao.find(id) ?: return@withTransaction
+        val siblings = groupDao.findByPage(group.pageId)
+        val moved = siblings.moved(siblings.indexOfFirst { it.id == id }, direction)
         groupDao.updateAll(moved.mapIndexed { index, item -> item.copy(position = index) })
     }
 
     suspend fun exportBackup(): Backup = database.withTransaction {
-        Backup.of(groupDao.findAll(), counterDao.findAll())
+        Backup.of(pageDao.findAll(), groupDao.findAll(), counterDao.findAll())
     }
 
     /** Replaces everything with [backup]; if anything fails, the current data is kept. */
     suspend fun importBackup(backup: Backup) = database.withTransaction {
-        counterDao.deleteAll()
-        groupDao.deleteAll()
+        pageDao.deleteAll()
+        val newPageIds = backup.pages.mapIndexed { index, page ->
+            page.id to pageDao.insert(PageEntity(name = page.name, position = index))
+        }.toMap()
         val newGroupIds = backup.groups.mapIndexed { index, group ->
             group.id to groupDao.insert(
-                GroupEntity(name = group.name, position = index, collapsed = group.collapsed),
+                GroupEntity(
+                    name = group.name,
+                    position = index,
+                    collapsed = group.collapsed,
+                    pageId = newPageIds.getValue(group.pageId),
+                ),
             )
         }.toMap()
         backup.counters.forEachIndexed { index, counter ->
@@ -117,6 +195,7 @@ class CounterRepository(private val database: CounterDatabase) {
                     value = counter.value,
                     step = counter.step,
                     position = index,
+                    pageId = newPageIds.getValue(counter.pageId),
                     groupId = counter.groupId?.let(newGroupIds::getValue),
                 ),
             )
@@ -128,6 +207,11 @@ class CounterRepository(private val database: CounterDatabase) {
         database.withTransaction {
             val counter = counterDao.find(id) ?: return@withTransaction
             counterDao.setValue(id, newValue(counter))
+        }
+
+    private suspend fun requireSamePage(groupId: Long?, pageId: Long) =
+        require(groupId == null || groupDao.find(groupId)?.pageId == pageId) {
+            "The group must be in the same page"
         }
 
     private fun validName(name: String): String =

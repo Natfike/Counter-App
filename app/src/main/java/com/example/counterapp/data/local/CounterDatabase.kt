@@ -1,19 +1,71 @@
 package com.example.counterapp.data.local
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.counterapp.R
 
-@Database(entities = [CounterEntity::class, GroupEntity::class], version = 1)
+@Database(
+    entities = [PageEntity::class, GroupEntity::class, CounterEntity::class],
+    version = 2,
+)
 abstract class CounterDatabase : RoomDatabase() {
-    abstract fun counterDao(): CounterDao
+    abstract fun pageDao(): PageDao
     abstract fun groupDao(): GroupDao
+    abstract fun counterDao(): CounterDao
 
     companion object {
         const val FILE_NAME = "counters.db"
 
         fun create(context: Context): CounterDatabase =
-            Room.databaseBuilder(context, CounterDatabase::class.java, FILE_NAME).build()
+            Room.databaseBuilder(context, CounterDatabase::class.java, FILE_NAME)
+                .configure(context)
+                .build()
+
+        @VisibleForTesting
+        fun createInMemory(context: Context): CounterDatabase =
+            Room.inMemoryDatabaseBuilder(context, CounterDatabase::class.java)
+                .configure(context)
+                .build()
+
+        private fun Builder<CounterDatabase>.configure(context: Context) = apply {
+            val pageName = context.getString(R.string.default_page_name)
+            addMigrations(AddPages(pageName))
+            addCallback(CreateFirstPage(pageName))
+        }
+    }
+}
+
+private const val FIRST_PAGE_ID = 1
+
+private fun SupportSQLiteDatabase.insertFirstPage(name: String) = execSQL(
+    "INSERT INTO pages (id, name, position) VALUES ($FIRST_PAGE_ID, ?, 0)",
+    arrayOf<Any>(name),
+)
+
+/** Gives new installations the page that must always exist. */
+private class CreateFirstPage(private val pageName: String) : RoomDatabase.Callback() {
+    override fun onCreate(db: SupportSQLiteDatabase) = db.insertFirstPage(pageName)
+}
+
+/** Version 2 adds pages: everything that already exists goes to a first page. */
+private class AddPages(private val pageName: String) : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE pages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL, position INTEGER NOT NULL)",
+        )
+        db.insertFirstPage(pageName)
+        for (table in listOf("groups", "counters")) {
+            db.execSQL(
+                "ALTER TABLE $table ADD COLUMN pageId INTEGER NOT NULL DEFAULT $FIRST_PAGE_ID " +
+                    "REFERENCES pages(id) ON UPDATE NO ACTION ON DELETE CASCADE",
+            )
+            db.execSQL("CREATE INDEX index_${table}_pageId ON $table (pageId)")
+        }
     }
 }

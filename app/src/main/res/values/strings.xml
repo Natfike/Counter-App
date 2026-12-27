@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Compteurs</string>
 
+    <string name="default_page_name">Principal</string>
     <string name="counters_title">Mes compteurs</string>
     <string name="no_counters">Aucun compteur pour le moment.\nAppuie sur + pour en créer un.</string>
     <string name="increment_counter">Augmenter %1$s</string>

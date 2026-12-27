@@ -20,13 +20,12 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.counterapp.data.CounterRepository
 import com.example.counterapp.data.backup.BackupFiles
-import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
+import com.example.counterapp.data.inMemoryDatabase
 import com.example.counterapp.ui.theme.CounterAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,10 +38,7 @@ abstract class ScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val database = Room.inMemoryDatabaseBuilder(
-        ApplicationProvider.getApplicationContext<Context>(),
-        CounterDatabase::class.java,
-    ).build()
+    private val database = inMemoryDatabase()
     protected val repository = CounterRepository(database)
     protected val restoration = StateRestorationTester(compose)
     protected var pickerIntent: Intent? = null
@@ -52,7 +48,7 @@ abstract class ScreenTest {
 
     /** [pickedFile] is what the fake system file picker returns. */
     protected fun showScreen(pickedFile: File? = null) {
-        val files = BackupFiles(ApplicationProvider.getApplicationContext<Context>().contentResolver)
+        val files = BackupFiles(ApplicationProvider.getApplicationContext<Context>().contentResolver, "Principal")
         val viewModel = CountersViewModel(repository, files)
         val picker = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {
@@ -100,5 +96,9 @@ abstract class ScreenTest {
 
     protected fun groups(): List<GroupEntity> = runBlocking { repository.groups.first() }
 
-    protected fun waitFor(condition: () -> Boolean) = compose.waitUntil(5_000) { condition() }
+    protected fun waitFor(condition: () -> Boolean) = compose.waitUntil(5_000) {
+        // Lets the main thread run, since pending work may need it before reaching the database.
+        compose.waitForIdle()
+        condition()
+    }
 }

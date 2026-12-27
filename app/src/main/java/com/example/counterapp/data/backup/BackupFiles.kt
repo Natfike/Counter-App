@@ -8,7 +8,10 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /** Reads and writes backups in files chosen by the user. */
-class BackupFiles(private val contentResolver: ContentResolver) {
+class BackupFiles(
+    private val contentResolver: ContentResolver,
+    private val defaultPageName: String,
+) {
     /** @throws IOException if the file cannot be written. */
     suspend fun write(uri: Uri, backup: Backup) = access {
         // "wt" empties an existing file first, otherwise the end of its old content would remain.
@@ -33,7 +36,7 @@ class BackupFiles(private val contentResolver: ContentResolver) {
                 if (content.size() > MAX_SIZE) throw InvalidBackupException(isTooRecent = false)
             }
         }
-        Backup.parse(content.toByteArray().decodeToString())
+        Backup.parse(content.toByteArray().decodeToString(), defaultPageName)
     }
 
     private suspend fun <T> access(block: () -> T): T = withContext(Dispatchers.IO) {
