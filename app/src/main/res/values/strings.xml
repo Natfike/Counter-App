@@ -1,3 +1,21 @@
 <resources>
     <string name="app_name">Counter App</string>
+
+    <string name="counters_title">Mes compteurs</string>
+    <string name="no_counters">Aucun compteur pour le moment.</string>
+    <string name="increment_counter">Augmenter %1$s</string>
+    <string name="decrement_counter">Diminuer %1$s</string>
+
+    <string name="color_red">Rouge</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_yellow">Jaune</string>
+    <string name="color_light_green">Vert clair</string>
+    <string name="color_green">Vert</string>
+    <string name="color_teal">Turquoise</string>
+    <string name="color_light_blue">Bleu clair</string>
+    <string name="color_blue">Bleu</string>
+    <string name="color_purple">Violet</string>
+    <string name="color_pink">Rose</string>
+    <string name="color_brown">Marron</string>
+    <string name="color_gray">Gris</string>
 </resources>
