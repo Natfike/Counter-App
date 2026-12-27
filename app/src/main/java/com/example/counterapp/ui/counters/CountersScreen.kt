@@ -1,5 +1,6 @@
 package com.example.counterapp.ui.counters
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -15,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.counterapp.R
+import com.example.counterapp.data.local.GroupEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,11 +42,14 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
     // Saved separately so that an open dialog survives a screen rotation.
     var dialog by rememberSaveable { mutableStateOf<ScreenDialog?>(null) }
     var dialogTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var isReordering by rememberSaveable { mutableStateOf(false) }
 
     fun open(newDialog: ScreenDialog, targetId: Long? = null) {
         dialogTargetId = targetId
         dialog = newDialog
     }
+
+    BackHandler(enabled = isReordering) { isReordering = false }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -51,6 +57,20 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
             TopAppBar(
                 title = { Text(stringResource(R.string.counters_title)) },
                 actions = {
+                    if (isReordering) {
+                        TextButton(onClick = { isReordering = false }) {
+                            Text(stringResource(R.string.reorder_done))
+                        }
+                        return@TopAppBar
+                    }
+                    if (state.sections.isNotEmpty()) {
+                        IconButton(onClick = { isReordering = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_reorder),
+                                stringResource(R.string.reorder),
+                            )
+                        }
+                    }
                     IconButton(onClick = { open(ScreenDialog.CREATE_GROUP) }) {
                         Icon(
                             painterResource(R.drawable.ic_new_group),
@@ -61,8 +81,10 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { open(ScreenDialog.CREATE_COUNTER) }) {
-                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_counter))
+            if (!isReordering) {
+                FloatingActionButton(onClick = { open(ScreenDialog.CREATE_COUNTER) }) {
+                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.new_counter))
+                }
             }
         },
     ) { innerPadding ->
@@ -90,7 +112,8 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
                 state.sections.forEach { section ->
                     section(
                         section = section,
-                        showUngroupedTitle = state.groups.isNotEmpty(),
+                        groups = state.groups,
+                        isReordering = isReordering,
                         viewModel = viewModel,
                         openDialog = ::open,
                     )
@@ -112,7 +135,8 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
 
 private fun LazyListScope.section(
     section: CounterSection,
-    showUngroupedTitle: Boolean,
+    groups: List<GroupEntity>,
+    isReordering: Boolean,
     viewModel: CountersViewModel,
     openDialog: (ScreenDialog, Long) -> Unit,
 ) {
@@ -126,9 +150,14 @@ private fun LazyListScope.section(
                 onRename = { openDialog(ScreenDialog.RENAME_GROUP, group.id) },
                 onDelete = { openDialog(ScreenDialog.DELETE_GROUP, group.id) },
                 modifier = Modifier.animateItem(),
+                reordering = if (isReordering) {
+                    Reordering(groups.indexOf(group), groups.size) { viewModel.moveGroup(group.id, it) }
+                } else {
+                    null
+                },
             )
         }
-    } else if (showUngroupedTitle) {
+    } else if (groups.isNotEmpty()) {
         item(key = "ungrouped", contentType = "title") {
             Text(
                 text = stringResource(R.string.no_group),
@@ -141,7 +170,11 @@ private fun LazyListScope.section(
         }
     }
     if (group?.collapsed == true) return
-    items(section.counters, key = { "counter-${it.id}" }, contentType = { "counter" }) { counter ->
+    itemsIndexed(
+        section.counters,
+        key = { _, counter -> "counter-${counter.id}" },
+        contentType = { _, _ -> "counter" },
+    ) { index, counter ->
         CounterCard(
             counter = counter,
             onIncrement = { viewModel.increment(counter.id) },
@@ -150,6 +183,11 @@ private fun LazyListScope.section(
             onReset = { openDialog(ScreenDialog.RESET_COUNTER, counter.id) },
             onDelete = { openDialog(ScreenDialog.DELETE_COUNTER, counter.id) },
             modifier = Modifier.animateItem(),
+            reordering = if (isReordering) {
+                Reordering(index, section.counters.size) { viewModel.moveCounter(counter.id, it) }
+            } else {
+                null
+            },
         )
     }
 }

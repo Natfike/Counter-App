@@ -31,6 +31,8 @@ fun GroupHeader(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    /** When set, arrows to move the item replace its usual actions. */
+    reordering: Reordering? = null,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -65,12 +67,16 @@ fun GroupHeader(
                 )
             }
         }
-        OptionsMenu(
-            description = stringResource(R.string.group_options, group.name),
-            options = listOf(
-                MenuOption(R.string.rename, onRename),
-                MenuOption(R.string.delete, onDelete),
-            ),
-        )
+        if (reordering != null) {
+            MoveButtons(group.name, reordering)
+        } else {
+            OptionsMenu(
+                description = stringResource(R.string.group_options, group.name),
+                options = listOf(
+                    MenuOption(R.string.rename, onRename),
+                    MenuOption(R.string.delete, onDelete),
+                ),
+            )
+        }
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.counterapp.data.CounterRepository
+import com.example.counterapp.data.MoveDirection
 import com.example.counterapp.data.local.GroupEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,12 +41,18 @@ class CountersViewModel(private val repository: CounterRepository) : ViewModel()
 
     fun delete(id: Long) = launch { repository.deleteCounter(id) }
 
+    fun moveCounter(id: Long, direction: MoveDirection) =
+        launch { repository.moveCounter(id, direction) }
+
     fun addGroup(name: String) = launch { repository.addGroup(name) }
 
     fun renameGroup(id: Long, name: String) = launch { repository.renameGroup(id, name) }
 
     fun setGroupCollapsed(id: Long, collapsed: Boolean) =
         launch { repository.setGroupCollapsed(id, collapsed) }
+
+    fun moveGroup(id: Long, direction: MoveDirection) =
+        launch { repository.moveGroup(id, direction) }
 
     fun deleteGroup(id: Long) = launch { repository.deleteGroup(id) }
 

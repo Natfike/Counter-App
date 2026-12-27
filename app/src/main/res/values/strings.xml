@@ -26,6 +26,11 @@
     <string name="delete_group_title">Supprimer le groupe ?</string>
     <string name="delete_group_message">« %1$s » sera supprimé. Ses compteurs seront conservés dans « Sans groupe ».</string>
 
+    <string name="reorder">Réorganiser</string>
+    <string name="reorder_done">Terminé</string>
+    <string name="move_up">Monter %1$s</string>
+    <string name="move_down">Descendre %1$s</string>
+
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
     <string name="edit">Modifier</string>

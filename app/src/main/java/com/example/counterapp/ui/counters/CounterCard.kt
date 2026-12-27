@@ -36,6 +36,8 @@ fun CounterCard(
     onReset: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    /** When set, arrows to move the item replace its usual actions. */
+    reordering: Reordering? = null,
 ) {
     val background = Color(counter.color)
     Card(
@@ -56,21 +58,27 @@ fun CounterCard(
                         .weight(1f)
                         .padding(8.dp),
                 )
-                OptionsMenu(
-                    description = stringResource(R.string.counter_options, counter.name),
-                    options = listOf(
-                        MenuOption(R.string.edit, onEdit),
-                        MenuOption(R.string.reset, onReset),
-                        MenuOption(R.string.delete, onDelete),
-                    ),
-                )
+                if (reordering != null) {
+                    MoveButtons(counter.name, reordering)
+                } else {
+                    OptionsMenu(
+                        description = stringResource(R.string.counter_options, counter.name),
+                        options = listOf(
+                            MenuOption(R.string.edit, onEdit),
+                            MenuOption(R.string.reset, onReset),
+                            MenuOption(R.string.delete, onDelete),
+                        ),
+                    )
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDecrement, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        painterResource(R.drawable.ic_remove),
-                        stringResource(R.string.decrement_counter, counter.name),
-                    )
+                if (reordering == null) {
+                    IconButton(onClick = onDecrement, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            painterResource(R.drawable.ic_remove),
+                            stringResource(R.string.decrement_counter, counter.name),
+                        )
+                    }
                 }
                 Text(
                     text = NumberFormat.getIntegerInstance().format(counter.value),
@@ -81,11 +89,13 @@ fun CounterCard(
                     autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 36.sp),
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onIncrement, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        painterResource(R.drawable.ic_add),
-                        stringResource(R.string.increment_counter, counter.name),
-                    )
+                if (reordering == null) {
+                    IconButton(onClick = onIncrement, modifier = Modifier.size(56.dp)) {
+                        Icon(
+                            painterResource(R.drawable.ic_add),
+                            stringResource(R.string.increment_counter, counter.name),
+                        )
+                    }
                 }
             }
         }
