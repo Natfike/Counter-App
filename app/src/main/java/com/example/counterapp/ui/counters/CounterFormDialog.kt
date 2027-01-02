@@ -37,7 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.counterapp.R
+import com.example.counterapp.data.CounterSound
 import com.example.counterapp.data.local.CounterEntity
+import com.example.counterapp.data.local.SoundInfo
 import com.example.counterapp.ui.theme.CounterColors
 import com.example.counterapp.ui.theme.readableContentColor
 
@@ -48,6 +50,7 @@ data class CounterForm(
     val step: Long,
     val pageId: Long,
     val groupId: Long?,
+    val sound: CounterSound?,
 )
 
 /** Creates a counter in the page [initialPageId] when [counter] is null, edits it otherwise. */
@@ -56,7 +59,9 @@ fun CounterFormDialog(
     counter: CounterEntity?,
     pages: List<PageContent>,
     initialPageId: Long,
+    customSounds: List<SoundInfo>,
     onSave: (CounterForm) -> Unit,
+    onPreviewSound: (CounterSound) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(counter?.name.orEmpty()) }
@@ -66,7 +71,10 @@ fun CounterFormDialog(
     }
     var pageId by rememberSaveable { mutableLongStateOf(counter?.pageId ?: initialPageId) }
     var groupId by rememberSaveable { mutableStateOf(counter?.groupId) }
-    val groups = pages.find { it.page.id == pageId }?.groups.orEmpty()
+    var sound by rememberSaveable { mutableStateOf(counter?.sound) }
+    val page = pages.find { it.page.id == pageId }
+    val groups = page?.groups.orEmpty()
+    val group = groups.find { it.id == groupId }
     val step = stepText.toLongOrNull()?.takeIf { it > 0 }
 
     AlertDialog(
@@ -113,6 +121,14 @@ fun CounterFormDialog(
                         onSelect = { groupId = it },
                     )
                 }
+                InheritedSoundField(
+                    selected = sound,
+                    inherited = group?.sound ?: page?.page?.sound ?: CounterSound.NONE,
+                    customSounds = customSounds,
+                    inheritedLabelRes = if (group != null) R.string.sound_of_group else R.string.sound_of_page,
+                    onSelect = { sound = it },
+                    onPreview = onPreviewSound,
+                )
                 Text(stringResource(R.string.color), style = MaterialTheme.typography.labelLarge)
                 ColorPicker(selected = color, onSelect = { color = it })
             }
@@ -120,7 +136,9 @@ fun CounterFormDialog(
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && step != null,
-                onClick = { if (step != null) onSave(CounterForm(name, color, step, pageId, groupId)) },
+                onClick = {
+                    if (step != null) onSave(CounterForm(name, color, step, pageId, groupId, sound))
+                },
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

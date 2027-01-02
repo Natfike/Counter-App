@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.counterapp.data.CounterSound
 
 /**
  * A counter. [groupId] is null when it belongs to no group; [position] is relative to its group,
@@ -38,4 +39,6 @@ data class CounterEntity(
     val pageId: Long,
     /** When set, a group of the same page. */
     val groupId: Long? = null,
+    /** Null to use the sound of the group or, without a group, of the page. */
+    val sound: CounterSound? = null,
 )

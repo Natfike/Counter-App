@@ -8,10 +8,16 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.counterapp.R
 import com.example.counterapp.data.CounterRepository
+import com.example.counterapp.data.CounterSound
+import com.example.counterapp.data.InvalidSoundException
 import com.example.counterapp.data.MoveDirection
+import com.example.counterapp.data.SoundFiles
+import com.example.counterapp.data.SoundProblem
 import com.example.counterapp.data.backup.Backup
 import com.example.counterapp.data.backup.BackupFiles
 import com.example.counterapp.data.backup.InvalidBackupException
+import com.example.counterapp.data.local.SoundInfo
+import com.example.counterapp.ui.sound.SoundPlayer
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,12 +32,15 @@ import java.io.IOException
 
 data class CountersUiState(
     val pages: List<PageContent> = emptyList(),
+    val customSounds: List<SoundInfo> = emptyList(),
     val isLoading: Boolean = true,
 )
 
 class CountersViewModel(
     private val repository: CounterRepository,
     private val backupFiles: BackupFiles,
+    private val soundFiles: SoundFiles,
+    private val soundPlayer: SoundPlayer,
 ) : ViewModel() {
     private val _pendingImport = MutableStateFlow<Backup?>(null)
 
@@ -48,8 +57,9 @@ class CountersViewModel(
             repository.pages,
             repository.groups,
             repository.counters,
-        ) { pages, groups, counters ->
-            CountersUiState(pages = buildPages(pages, groups, counters), isLoading = false)
+            repository.sounds,
+        ) { pages, groups, counters, sounds ->
+            CountersUiState(buildPages(pages, groups, counters), sounds, isLoading = false)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CountersUiState())
 
     private val _createdPages = Channel<Long>(Channel.BUFFERED)
@@ -61,22 +71,72 @@ class CountersViewModel(
 
     fun renamePage(id: Long, name: String) = launch { repository.renamePage(id, name) }
 
+    fun setPageSound(id: Long, sound: CounterSound) = launch { repository.setPageSound(id, sound) }
+
+    fun previewSound(sound: CounterSound) = soundPlayer.play(sound, lowered = false)
+
+    private val _soundError = MutableStateFlow<Int?>(null)
+
+    /** Why the last sound could not be added, as a string resource. */
+    val soundError: StateFlow<Int?> = _soundError.asStateFlow()
+
+    fun addSound(uri: Uri) = launch {
+        _soundError.value = null
+        try {
+            repository.addSound(soundFiles.read(uri))
+        } catch (e: InvalidSoundException) {
+            _soundError.value = when (e.problem) {
+                SoundProblem.UNREADABLE -> R.string.import_unreadable
+                SoundProblem.NOT_AUDIO -> R.string.sound_not_audio
+                SoundProblem.TOO_LARGE -> R.string.sound_too_large
+                SoundProblem.NO_SPACE_LEFT -> R.string.sound_no_space
+            }
+        }
+    }
+
+    fun reportNoSoundPicker() {
+        _soundError.value = R.string.no_file_picker
+    }
+
+    fun clearSoundError() {
+        _soundError.value = null
+    }
+
+    fun renameSound(id: Long, name: String) = launch { repository.renameSound(id, name) }
+
+    fun deleteSound(id: Long) = launch { repository.deleteSound(id) }
+
     fun movePage(id: Long, direction: MoveDirection) =
         launch { repository.movePage(id, direction) }
 
     fun deletePage(id: Long) = launch { repository.deletePage(id) }
 
-    fun increment(id: Long) = launch { repository.increment(id) }
+    fun increment(id: Long) {
+        playSoundOf(id, lowered = false)
+        launch { repository.increment(id) }
+    }
 
-    fun decrement(id: Long) = launch { repository.decrement(id) }
+    fun decrement(id: Long) {
+        playSoundOf(id, lowered = true)
+        launch { repository.decrement(id) }
+    }
+
+    private fun playSoundOf(counterId: Long, lowered: Boolean) {
+        for (page in uiState.value.pages) {
+            val counter = page.counters.find { it.id == counterId } ?: continue
+            soundPlayer.play(page.soundOf(counter), lowered)
+        }
+    }
 
     fun addCounter(form: CounterForm) = launch {
-        repository.addCounter(form.pageId, form.name, form.color, form.step, form.groupId)
+        repository.addCounter(
+            form.pageId, form.name, form.color, form.step, form.groupId, form.sound,
+        )
     }
 
     fun updateCounter(id: Long, form: CounterForm) = launch {
         repository.updateCounter(
-            id, form.name, form.color, form.step, form.pageId, form.groupId,
+            id, form.name, form.color, form.step, form.pageId, form.groupId, form.sound,
         )
     }
 
@@ -89,8 +149,8 @@ class CountersViewModel(
 
     fun addGroup(pageId: Long, name: String) = launch { repository.addGroup(pageId, name) }
 
-    fun updateGroup(id: Long, name: String, pageId: Long) =
-        launch { repository.updateGroup(id, name, pageId) }
+    fun updateGroup(id: Long, name: String, pageId: Long, sound: CounterSound?) =
+        launch { repository.updateGroup(id, name, pageId, sound) }
 
     fun setGroupCollapsed(id: Long, collapsed: Boolean) =
         launch { repository.setGroupCollapsed(id, collapsed) }
@@ -145,8 +205,10 @@ class CountersViewModel(
         fun factory(
             repository: CounterRepository,
             backupFiles: BackupFiles,
+            soundFiles: SoundFiles,
+            soundPlayer: SoundPlayer,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { CountersViewModel(repository, backupFiles) }
+            initializer { CountersViewModel(repository, backupFiles, soundFiles, soundPlayer) }
         }
     }
 }

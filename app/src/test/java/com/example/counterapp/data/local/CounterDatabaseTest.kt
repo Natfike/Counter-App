@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.counterapp.data.CounterSound
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -61,7 +62,7 @@ class CounterDatabaseTest {
 
     @Test
     fun updating_from_version_1_keeps_everything_in_a_first_page() = runBlocking {
-        createVersion1 { db ->
+        createOldVersion(1) { db ->
             db.execSQL("INSERT INTO groups VALUES (5, 'Sport', 0, 1)")
             db.execSQL("INSERT INTO counters VALUES (7, 'Pompes', -9, -42, 5, 0, 5)")
             db.execSQL("INSERT INTO counters VALUES (8, 'Cafés', -9, 3, 1, 0, NULL)")
@@ -88,10 +89,36 @@ class CounterDatabaseTest {
         assertTrue(database.counterDao().findAll().isEmpty())
     }
 
-    /** Builds the old database from the schema file that was published with it. */
-    private fun createVersion1(fill: (SQLiteDatabase) -> Unit) {
+    @Test
+    fun updating_from_version_2_keeps_everything_and_stays_silent() = runBlocking {
+        createOldVersion(2) { db ->
+            db.execSQL("INSERT INTO pages (id, name, position) VALUES (1, 'KH', 0)")
+            db.execSQL(
+                "INSERT INTO groups (id, name, position, collapsed, pageId) VALUES (5, 'Sport', 0, 1, 1)",
+            )
+            db.execSQL(
+                "INSERT INTO counters (id, name, color, value, step, position, pageId, groupId) " +
+                    "VALUES (7, 'Pompes', -9, -42, 5, 0, 1, 5)",
+            )
+        }
+
+        val database = open()
+
+        assertEquals(listOf(PageEntity(1, "KH", 0, CounterSound.NONE)), database.pageDao().findAll())
+        assertEquals(
+            listOf(GroupEntity(5, "Sport", 0, collapsed = true, pageId = 1, sound = null)),
+            database.groupDao().findAll(),
+        )
+        assertEquals(
+            listOf(CounterEntity(7, "Pompes", -9, -42, 5, 0, pageId = 1, groupId = 5, sound = null)),
+            database.counterDao().findAll(),
+        )
+    }
+
+    /** Builds an old database from the schema file that was published with it. */
+    private fun createOldVersion(version: Int, fill: (SQLiteDatabase) -> Unit) {
         val schema = JSONObject(
-            File("schemas/com.example.counterapp.data.local.CounterDatabase/1.json").readText(),
+            File("schemas/com.example.counterapp.data.local.CounterDatabase/$version.json").readText(),
         ).getJSONObject("database")
         val file = context.getDatabasePath(CounterDatabase.FILE_NAME)
         file.parentFile!!.mkdirs()
@@ -109,7 +136,7 @@ class CounterDatabaseTest {
             }
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
-            db.version = 1
+            db.version = version
             fill(db)
         }
     }

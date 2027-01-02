@@ -4,11 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.counterapp.R
+import com.example.counterapp.data.local.SoundInfo
 
 enum class ScreenDialog {
     CREATE_COUNTER, EDIT_COUNTER, RESET_COUNTER, DELETE_COUNTER,
     CREATE_GROUP, EDIT_GROUP, DELETE_GROUP,
-    CREATE_PAGE, RENAME_PAGE, DELETE_PAGE,
+    CREATE_PAGE, RENAME_PAGE, PAGE_SOUND, DELETE_PAGE,
+    CUSTOM_SOUNDS,
 }
 
 /** Shows [dialog]; [targetId] is the counter, group or page it applies to, if any. */
@@ -18,6 +20,7 @@ fun ScreenDialogs(
     targetId: Long?,
     pages: List<PageContent>,
     currentPage: PageContent,
+    customSounds: List<SoundInfo>,
     viewModel: CountersViewModel,
     onDismiss: () -> Unit,
 ) {
@@ -36,7 +39,9 @@ fun ScreenDialogs(
             counter = null,
             pages = pages,
             initialPageId = currentPage.page.id,
+            customSounds = customSounds,
             onSave = { closing { viewModel.addCounter(it) } },
+            onPreviewSound = viewModel::previewSound,
             onDismiss = onDismiss,
         )
         ScreenDialog.EDIT_COUNTER -> if (counter != null) {
@@ -44,7 +49,9 @@ fun ScreenDialogs(
                 counter = counter,
                 pages = pages,
                 initialPageId = counter.pageId,
+                customSounds = customSounds,
                 onSave = { closing { viewModel.updateCounter(counter.id, it) } },
+                onPreviewSound = viewModel::previewSound,
                 onDismiss = onDismiss,
             )
         }
@@ -76,7 +83,11 @@ fun ScreenDialogs(
             EditGroupDialog(
                 group = group,
                 pages = pages.map { it.page },
-                onSave = { name, pageId -> closing { viewModel.updateGroup(group.id, name, pageId) } },
+                customSounds = customSounds,
+                onSave = { name, pageId, sound ->
+                    closing { viewModel.updateGroup(group.id, name, pageId, sound) }
+                },
+                onPreviewSound = viewModel::previewSound,
                 onDismiss = onDismiss,
             )
         }
@@ -103,6 +114,16 @@ fun ScreenDialogs(
                 onDismiss = onDismiss,
             )
         }
+        ScreenDialog.PAGE_SOUND -> if (page != null) {
+            PageSoundDialog(
+                page = page.page,
+                customSounds = customSounds,
+                onSave = { closing { viewModel.setPageSound(page.page.id, it) } },
+                onPreview = viewModel::previewSound,
+                onDismiss = onDismiss,
+            )
+        }
+        ScreenDialog.CUSTOM_SOUNDS -> CustomSoundsDialog(customSounds, viewModel, onDismiss)
         ScreenDialog.DELETE_PAGE -> if (page != null) {
             val count = page.counters.size
             ConfirmDialog(

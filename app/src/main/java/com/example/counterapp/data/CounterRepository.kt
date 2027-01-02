@@ -2,10 +2,13 @@ package com.example.counterapp.data
 
 import androidx.room.withTransaction
 import com.example.counterapp.data.backup.Backup
+import com.example.counterapp.data.backup.BackupSound
 import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
 import com.example.counterapp.data.local.PageEntity
+import com.example.counterapp.data.local.SoundEntity
+import com.example.counterapp.data.local.SoundInfo
 import kotlinx.coroutines.flow.Flow
 
 /** Toward the start of the list ([UP], or left for pages) or toward its end. */
@@ -16,10 +19,14 @@ class CounterRepository(private val database: CounterDatabase) {
     private val pageDao = database.pageDao()
     private val groupDao = database.groupDao()
     private val counterDao = database.counterDao()
+    private val soundDao = database.soundDao()
 
     val pages: Flow<List<PageEntity>> = pageDao.observeAll()
     val groups: Flow<List<GroupEntity>> = groupDao.observeAll()
     val counters: Flow<List<CounterEntity>> = counterDao.observeAll()
+
+    /** The sounds added by the user. */
+    val sounds: Flow<List<SoundInfo>> = soundDao.observeAll()
 
     suspend fun addPage(name: String): Long {
         val validName = validName(name)
@@ -29,6 +36,8 @@ class CounterRepository(private val database: CounterDatabase) {
     }
 
     suspend fun renamePage(id: Long, name: String) = pageDao.rename(id, validName(name))
+
+    suspend fun setPageSound(id: Long, sound: CounterSound) = pageDao.setSound(id, sound)
 
     /** Deletes a page with all its groups and counters, unless it is the last page. */
     suspend fun deletePage(id: Long) = database.withTransaction {
@@ -47,6 +56,7 @@ class CounterRepository(private val database: CounterDatabase) {
         color: Int,
         step: Long = 1,
         groupId: Long? = null,
+        sound: CounterSound? = null,
     ): Long {
         val validName = validName(name)
         requireValidStep(step)
@@ -60,6 +70,7 @@ class CounterRepository(private val database: CounterDatabase) {
                     pageId = pageId,
                     groupId = groupId,
                     position = counterDao.nextPosition(pageId, groupId),
+                    sound = sound,
                 ),
             )
         }
@@ -73,6 +84,7 @@ class CounterRepository(private val database: CounterDatabase) {
         step: Long,
         pageId: Long,
         groupId: Long?,
+        sound: CounterSound?,
     ) {
         val validName = validName(name)
         requireValidStep(step)
@@ -92,6 +104,7 @@ class CounterRepository(private val database: CounterDatabase) {
                     } else {
                         counterDao.nextPosition(pageId, groupId)
                     },
+                    sound = sound,
                 ),
             )
         }
@@ -127,18 +140,19 @@ class CounterRepository(private val database: CounterDatabase) {
     }
 
     /** Edits a group. Changing page takes its counters along and puts it last in the new page. */
-    suspend fun updateGroup(id: Long, name: String, pageId: Long) {
+    suspend fun updateGroup(id: Long, name: String, pageId: Long, sound: CounterSound?) {
         val validName = validName(name)
         database.withTransaction {
             val group = groupDao.find(id) ?: return@withTransaction
             if (group.pageId == pageId) {
-                groupDao.update(group.copy(name = validName))
+                groupDao.update(group.copy(name = validName, sound = sound))
             } else {
                 groupDao.update(
                     group.copy(
                         name = validName,
                         pageId = pageId,
                         position = groupDao.nextPosition(pageId),
+                        sound = sound,
                     ),
                 )
                 counterDao.moveGroupToPage(groupId = id, pageId = pageId)
@@ -167,15 +181,51 @@ class CounterRepository(private val database: CounterDatabase) {
         groupDao.updateAll(moved.mapIndexed { index, item -> item.copy(position = index) })
     }
 
+    /** @throws InvalidSoundException if the sounds would take too much space. */
+    suspend fun addSound(file: SoundFile): Long {
+        val validName = validName(file.name)
+        return database.withTransaction {
+            if (soundDao.totalSize() + file.data.size > SoundFiles.MAX_TOTAL_SIZE) {
+                throw InvalidSoundException(SoundProblem.NO_SPACE_LEFT)
+            }
+            soundDao.insert(SoundEntity(name = validName, data = file.data))
+        }
+    }
+
+    suspend fun soundData(id: Long): ByteArray? = soundDao.findData(id)
+
+    suspend fun renameSound(id: Long, name: String) = soundDao.rename(id, validName(name))
+
+    /** Pages using the sound become silent; groups and counters go back to the inherited one. */
+    suspend fun deleteSound(id: Long) = database.withTransaction {
+        val sound = CounterSound.custom(id)
+        soundDao.silencePagesUsing(sound)
+        soundDao.clearFromGroups(sound)
+        soundDao.clearFromCounters(sound)
+        soundDao.delete(id)
+    }
+
     suspend fun exportBackup(): Backup = database.withTransaction {
-        Backup.of(pageDao.findAll(), groupDao.findAll(), counterDao.findAll())
+        val sounds = soundDao.findAll().mapNotNull { sound ->
+            soundDao.findData(sound.id)?.let { BackupSound.of(sound, it) }
+        }
+        Backup.of(pageDao.findAll(), groupDao.findAll(), counterDao.findAll(), sounds)
     }
 
     /** Replaces everything with [backup]; if anything fails, the current data is kept. */
     suspend fun importBackup(backup: Backup) = database.withTransaction {
         pageDao.deleteAll()
+        soundDao.deleteAll()
+        val newSounds = backup.sounds.associate { sound ->
+            val newId = soundDao.insert(SoundEntity(name = sound.name, data = sound.decode()))
+            CounterSound.custom(sound.id) to CounterSound.custom(newId)
+        }
+        // Built-in sounds stay the same.
+        fun restored(sound: CounterSound) = newSounds[sound] ?: sound
         val newPageIds = backup.pages.mapIndexed { index, page ->
-            page.id to pageDao.insert(PageEntity(name = page.name, position = index))
+            page.id to pageDao.insert(
+                PageEntity(name = page.name, position = index, sound = restored(page.sound)),
+            )
         }.toMap()
         val newGroupIds = backup.groups.mapIndexed { index, group ->
             group.id to groupDao.insert(
@@ -184,6 +234,7 @@ class CounterRepository(private val database: CounterDatabase) {
                     position = index,
                     collapsed = group.collapsed,
                     pageId = newPageIds.getValue(group.pageId),
+                    sound = group.sound?.let(::restored),
                 ),
             )
         }.toMap()
@@ -197,6 +248,7 @@ class CounterRepository(private val database: CounterDatabase) {
                     position = index,
                     pageId = newPageIds.getValue(counter.pageId),
                     groupId = counter.groupId?.let(newGroupIds::getValue),
+                    sound = counter.sound?.let(::restored),
                 ),
             )
         }

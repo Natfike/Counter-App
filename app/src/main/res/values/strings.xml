@@ -46,6 +46,33 @@
         <item quantity="other">Cette page, ses groupes et ses %1$d compteurs seront supprimés définitivement.</item>
     </plurals>
 
+    <string name="sound">Son</string>
+    <string name="page_sound">Son de la page</string>
+    <string name="page_sound_title">Son de « %1$s »</string>
+    <string name="sound_of_page">Comme la page (%1$s)</string>
+    <string name="sound_of_group">Comme le groupe (%1$s)</string>
+    <string name="sound_none">Aucun</string>
+    <string name="sound_click">Clic</string>
+    <string name="sound_pop">Pop</string>
+    <string name="sound_wood">Bois</string>
+    <string name="sound_bell">Cloche</string>
+    <string name="sound_coin">Pièce</string>
+    <string name="sound_drop">Goutte</string>
+
+    <string name="my_sounds">Mes sons</string>
+    <string name="my_sounds_help">Ajoute des sons courts (1 Mo maximum) depuis ton téléphone. Touche un son pour l\'écouter.</string>
+    <string name="add_sound">Ajouter un son</string>
+    <string name="listen">Écouter</string>
+    <string name="sound_options">Options du son %1$s</string>
+    <string name="rename">Renommer</string>
+    <string name="rename_sound">Renommer le son</string>
+    <string name="delete_sound_title">Supprimer le son ?</string>
+    <string name="delete_sound_message">« %1$s » sera supprimé. Les pages qui l\'utilisent n\'auront plus de son ; les groupes et les compteurs reprendront celui de leur page ou de leur groupe.</string>
+    <string name="sound_not_audio">Ce fichier n\'est pas un son lisible</string>
+    <string name="sound_too_large">Ce son dépasse 1 Mo. Choisis un fichier plus court.</string>
+    <string name="sound_no_space">Il n\'y a plus de place pour ce son (10 Mo au total). Supprimes-en un d\'abord.</string>
+    <string name="close">Fermer</string>
+
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
     <string name="edit">Modifier</string>
@@ -76,8 +103,8 @@
     <string name="replace">Remplacer</string>
     <string name="import_title">Remplacer toutes les données ?</string>
     <plurals name="import_message">
-        <item quantity="one">La sauvegarde contient %1$d compteur. Tes pages, groupes et compteurs actuels seront supprimés.</item>
-        <item quantity="other">La sauvegarde contient %1$d compteurs. Tes pages, groupes et compteurs actuels seront supprimés.</item>
+        <item quantity="one">La sauvegarde contient %1$d compteur. Tes pages, groupes, compteurs et sons actuels seront supprimés.</item>
+        <item quantity="other">La sauvegarde contient %1$d compteurs. Tes pages, groupes, compteurs et sons actuels seront supprimés.</item>
     </plurals>
     <string name="export_done">Sauvegarde exportée</string>
     <string name="export_failed">Impossible d\'écrire dans ce fichier</string>

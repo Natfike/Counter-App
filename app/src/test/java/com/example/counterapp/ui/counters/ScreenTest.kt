@@ -2,7 +2,6 @@ package com.example.counterapp.ui.counters
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -22,11 +21,14 @@ import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.example.counterapp.data.CounterRepository
+import com.example.counterapp.data.CounterSound
+import com.example.counterapp.data.SoundFiles
 import com.example.counterapp.data.backup.BackupFiles
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
 import com.example.counterapp.data.local.PageEntity
 import com.example.counterapp.data.inMemoryDatabase
+import com.example.counterapp.data.toUri
 import com.example.counterapp.ui.theme.CounterAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,6 +44,8 @@ abstract class ScreenTest {
     private val database = inMemoryDatabase()
     protected val repository = CounterRepository(database)
     protected val restoration = StateRestorationTester(compose)
+    /** Each sound played, and whether it was lowered. */
+    protected val playedSounds = mutableListOf<Pair<CounterSound, Boolean>>()
     protected var pickerIntent: Intent? = null
 
     @After
@@ -50,7 +54,10 @@ abstract class ScreenTest {
     /** [pickedFile] is what the fake system file picker returns. */
     protected fun showScreen(pickedFile: File? = null) {
         val files = BackupFiles(ApplicationProvider.getApplicationContext<Context>().contentResolver, "Principal")
-        val viewModel = CountersViewModel(repository, files)
+        val sounds = SoundFiles(ApplicationProvider.getApplicationContext<Context>().contentResolver) { true }
+        val viewModel = CountersViewModel(repository, files, sounds) { sound, lowered ->
+            playedSounds += sound to lowered
+        }
         val picker = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {
                 override fun <I, O> onLaunch(
@@ -60,7 +67,7 @@ abstract class ScreenTest {
                     options: ActivityOptionsCompat?,
                 ) {
                     pickerIntent = contract.createIntent(ApplicationProvider.getApplicationContext(), input)
-                    dispatchResult(requestCode, pickedFile?.let { Uri.fromFile(it) })
+                    dispatchResult(requestCode, pickedFile?.let { it.toUri() })
                 }
             }
         }

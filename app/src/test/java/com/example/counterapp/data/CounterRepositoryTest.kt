@@ -98,7 +98,7 @@ class CounterRepositoryTest {
         val id = repository.addCounter(PAGE, "A", 0)
         repository.increment(id)
 
-        repository.updateCounter(id, "B", color = 9, step = 3, pageId = PAGE, groupId = group)
+        repository.updateCounter(id, "B", color = 9, step = 3, pageId = PAGE, groupId = group, sound = null)
 
         assertEquals(CounterEntity(id, "B", 9, value = 1, step = 3, position = 1, pageId = PAGE, groupId = group), counter(id))
         assertEquals(listOf("Existing", "B"), namesIn(group))
@@ -133,7 +133,7 @@ class CounterRepositoryTest {
     fun groups_can_be_renamed_collapsed_and_moved() = runBlocking {
         val a = repository.addGroup(PAGE, "A")
         val b = repository.addGroup(PAGE, "B")
-        repository.updateGroup(a, " Z ", PAGE)
+        repository.updateGroup(a, " Z ", PAGE, null)
         repository.setGroupCollapsed(a, true)
         repository.moveGroup(b, MoveDirection.UP)
         repository.moveGroup(b, MoveDirection.UP)
@@ -185,7 +185,7 @@ class CounterRepositoryTest {
         repository.addCounter(PAGE, "A", 0, groupId = repository.addGroup(PAGE, "G"))
         val before = repository.exportBackup()
         val pages = listOf(BackupPage(1, "P"))
-        val broken = Backup(2, pages, emptyList(), listOf(BackupCounter("B", 0, 0, 1, 1, groupId = 99)))
+        val broken = Backup(3, pages, emptyList(), listOf(BackupCounter("B", 0, 0, 1, 1, groupId = 99)))
 
         assertThrows(NoSuchElementException::class.java) {
             runBlocking { repository.importBackup(broken) }

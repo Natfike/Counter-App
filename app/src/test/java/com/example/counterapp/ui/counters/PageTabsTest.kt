@@ -137,7 +137,7 @@ class PageTabsTest : ScreenTest() {
         runBlocking {
             val group = repository.addGroup(PAGE, "Sport")
             val a = counters().single { it.name == "A" }
-            repository.updateCounter(a.id, "A", 0, 1, PAGE, group)
+            repository.updateCounter(a.id, "A", 0, 1, PAGE, group, null)
         }
         showScreen()
         chooseOption("Options de A", "Modifier")

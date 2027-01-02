@@ -5,18 +5,21 @@ import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.counterapp.R
 
 @Database(
-    entities = [PageEntity::class, GroupEntity::class, CounterEntity::class],
-    version = 2,
+    entities = [PageEntity::class, GroupEntity::class, CounterEntity::class, SoundEntity::class],
+    version = 3,
 )
+@TypeConverters(SoundConverter::class)
 abstract class CounterDatabase : RoomDatabase() {
     abstract fun pageDao(): PageDao
     abstract fun groupDao(): GroupDao
     abstract fun counterDao(): CounterDao
+    abstract fun soundDao(): SoundDao
 
     companion object {
         const val FILE_NAME = "counters.db"
@@ -34,7 +37,7 @@ abstract class CounterDatabase : RoomDatabase() {
 
         private fun Builder<CounterDatabase>.configure(context: Context) = apply {
             val pageName = context.getString(R.string.default_page_name)
-            addMigrations(AddPages(pageName))
+            addMigrations(AddPages(pageName), AddSounds)
             addCallback(CreateFirstPage(pageName))
         }
     }
@@ -67,5 +70,18 @@ private class AddPages(private val pageName: String) : Migration(1, 2) {
             )
             db.execSQL("CREATE INDEX index_${table}_pageId ON $table (pageId)")
         }
+    }
+}
+
+/** Version 3 adds sounds: existing pages stay silent, and everything follows its page. */
+private object AddSounds : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE sounds (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "name TEXT NOT NULL, data BLOB NOT NULL)",
+        )
+        db.execSQL("ALTER TABLE pages ADD COLUMN sound TEXT NOT NULL DEFAULT 'NONE'")
+        db.execSQL("ALTER TABLE groups ADD COLUMN sound TEXT")
+        db.execSQL("ALTER TABLE counters ADD COLUMN sound TEXT")
     }
 }

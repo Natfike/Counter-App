@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import com.example.counterapp.data.CounterSound
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,6 +26,9 @@ interface PageDao {
 
     @Query("UPDATE pages SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
+
+    @Query("UPDATE pages SET sound = :sound WHERE id = :id")
+    suspend fun setSound(id: Long, sound: CounterSound)
 
     /** Also deletes the groups and counters of the page. */
     @Query("DELETE FROM pages WHERE id = :id")

@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.example.counterapp.data.CounterSound
 
 /** A group of counters; [position] is relative to its page. */
 @Entity(
@@ -24,4 +25,6 @@ data class GroupEntity(
     val position: Int,
     val collapsed: Boolean = false,
     val pageId: Long,
+    /** Null to use the sound of the page. */
+    val sound: CounterSound? = null,
 )

@@ -2,9 +2,9 @@ package com.example.counterapp.data.backup
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.example.counterapp.data.readAtMost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /** Reads and writes backups in files chosen by the user. */
@@ -24,19 +24,9 @@ class BackupFiles(
      * @throws InvalidBackupException if it is not a valid backup.
      */
     suspend fun read(uri: Uri): Backup = access {
-        val input = contentResolver.openInputStream(uri) ?: throw IOException("No input")
-        val content = ByteArrayOutputStream()
-        input.use {
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val count = it.read(buffer)
-                if (count < 0) break
-                content.write(buffer, 0, count)
-                // Picking a video by mistake must not fill the memory.
-                if (content.size() > MAX_SIZE) throw InvalidBackupException(isTooRecent = false)
-            }
-        }
-        Backup.parse(content.toByteArray().decodeToString(), defaultPageName)
+        val content = contentResolver.readAtMost(uri, MAX_SIZE)
+            ?: throw InvalidBackupException(isTooRecent = false)
+        Backup.parse(content.decodeToString(), defaultPageName)
     }
 
     private suspend fun <T> access(block: () -> T): T = withContext(Dispatchers.IO) {
@@ -48,6 +38,7 @@ class BackupFiles(
     }
 
     private companion object {
-        const val MAX_SIZE = 5 * 1024 * 1024
+        /** Leaves room for the sounds, which take a third more space in this format. */
+        const val MAX_SIZE = 20 * 1024 * 1024
     }
 }

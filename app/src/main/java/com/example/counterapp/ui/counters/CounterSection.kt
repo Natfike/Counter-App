@@ -1,5 +1,6 @@
 package com.example.counterapp.ui.counters
 
+import com.example.counterapp.data.CounterSound
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
 import com.example.counterapp.data.local.PageEntity
@@ -10,6 +11,10 @@ data class PageContent(val page: PageEntity, val sections: List<CounterSection>)
     val groups: List<GroupEntity> get() = sections.mapNotNull { it.group }
     val counters: List<CounterEntity> get() = sections.flatMap { it.counters }
     val total: Long get() = counters.total()
+
+    /** The sound chosen for the counter itself, else for its group, else for the page. */
+    fun soundOf(counter: CounterEntity): CounterSound =
+        counter.sound ?: groups.find { it.id == counter.groupId }?.sound ?: page.sound
 }
 
 /** Counters shown together. [group] is null for the ungrouped ones. */

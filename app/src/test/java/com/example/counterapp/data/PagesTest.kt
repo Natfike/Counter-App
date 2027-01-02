@@ -73,7 +73,7 @@ class PagesTest {
         repository.addCounter(PAGE, "B", 0, groupId = group)
         repository.addCounter(PAGE, "Seul", 0)
 
-        repository.updateGroup(group, "Santé", other)
+        repository.updateGroup(group, "Santé", other, null)
 
         assertEquals(listOf("Déjà là", "Santé"), groupsOf(other))
         assertEquals(emptyList<String>(), groupsOf(PAGE))
@@ -88,11 +88,11 @@ class PagesTest {
         val id = repository.addCounter(PAGE, "A", 0, groupId = group)
         repository.addCounter(other, "Premier", 0)
 
-        repository.updateCounter(id, "A", 0, 1, pageId = other, groupId = null)
+        repository.updateCounter(id, "A", 0, 1, pageId = other, groupId = null, sound = null)
         assertEquals(listOf("Premier", "A"), countersOf(other))
 
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { repository.updateCounter(id, "A", 0, 1, pageId = other, groupId = group) }
+            runBlocking { repository.updateCounter(id, "A", 0, 1, pageId = other, groupId = group, sound = null) }
         }
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.addCounter(other, "B", 0, groupId = group) }

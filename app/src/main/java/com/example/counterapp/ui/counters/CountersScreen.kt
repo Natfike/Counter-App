@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.counterapp.R
 import com.example.counterapp.data.MoveDirection
 import com.example.counterapp.data.local.PageEntity
+import com.example.counterapp.data.local.SoundInfo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -49,12 +50,16 @@ fun CountersScreen(viewModel: CountersViewModel, modifier: Modifier = Modifier) 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Surface(modifier.fillMaxSize()) {
         // Waiting for the pages lets the pager restore the right one after a rotation.
-        if (state.pages.isNotEmpty()) PagedCounters(state.pages, viewModel)
+        if (state.pages.isNotEmpty()) PagedCounters(state.pages, state.customSounds, viewModel)
     }
 }
 
 @Composable
-private fun PagedCounters(pages: List<PageContent>, viewModel: CountersViewModel) {
+private fun PagedCounters(
+    pages: List<PageContent>,
+    customSounds: List<SoundInfo>,
+    viewModel: CountersViewModel,
+) {
     val currentPages by rememberUpdatedState(pages)
     val pagerState = rememberPagerState { currentPages.size }
     // The pager may still point after the last page just after a deletion.
@@ -140,6 +145,7 @@ private fun PagedCounters(pages: List<PageContent>, viewModel: CountersViewModel
             targetId = dialogTargetId,
             pages = pages,
             currentPage = content,
+            customSounds = customSounds,
             viewModel = viewModel,
             onDismiss = { dialog = null },
         )
@@ -210,6 +216,11 @@ private fun CountersTopBar(
                             openDialog(ScreenDialog.RENAME_PAGE, pageId)
                         },
                     )
+                    add(
+                        MenuOption(R.string.page_sound) {
+                            openDialog(ScreenDialog.PAGE_SOUND, pageId)
+                        },
+                    )
                     // There must always be one page left.
                     if (pages.size > 1) {
                         add(
@@ -218,6 +229,7 @@ private fun CountersTopBar(
                             },
                         )
                     }
+                    add(MenuOption(R.string.my_sounds) { openDialog(ScreenDialog.CUSTOM_SOUNDS, null) })
                 },
             )
         },
