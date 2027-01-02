@@ -16,6 +16,12 @@ Application Android pour tenir plusieurs compteurs, entièrement hors ligne.
 - Export et import d'une sauvegarde dans un fichier JSON
 - Thèmes clair et sombre
 
+## Installer
+
+Télécharge le fichier APK de la [dernière version](https://github.com/Natfike/Counter-App/releases/latest)
+sur le téléphone, puis ouvre-le. Android demande d'autoriser l'installation depuis cette source.
+Les nouveautés sont dans [CHANGELOG.md](CHANGELOG.md).
+
 ## Confidentialité
 
 - L'application ne demande pas la permission d'accéder à Internet.

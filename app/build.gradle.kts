@@ -13,16 +13,21 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.counterapp"
+        // Identifies the published app: changing it would make a different app.
+        applicationId = "io.github.natfike.compteurs"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        debug {
+            // Lets the test app be installed next to the published one.
+            applicationIdSuffix = ".debug"
+        }
         release {
             optimization {
                 enable = true
