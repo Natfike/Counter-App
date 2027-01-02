@@ -2,6 +2,7 @@ package com.example.counterapp.ui.counters
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.counterapp.R
 import com.example.counterapp.data.local.GroupEntity
+import java.text.NumberFormat
 
 /** The groups and counters of one page. */
 @Composable
@@ -29,25 +31,38 @@ fun CounterList(
     viewModel: CountersViewModel,
     openDialog: (ScreenDialog, Long) -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        if (content.sections.isEmpty()) {
+    Column(Modifier.fillMaxSize()) {
+        // Outside the list, so that it stays visible while scrolling.
+        if (content.counters.isNotEmpty()) {
             Text(
-                text = stringResource(R.string.no_counters),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(32.dp),
+                text = stringResource(
+                    R.string.page_total,
+                    NumberFormat.getIntegerInstance().format(content.total),
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
-        val groups = content.groups
-        LazyColumn(
-            // The bottom space keeps the last card clear of the add button.
-            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            content.sections.forEach { section(it, groups, isReordering, viewModel, openDialog) }
+        Box(Modifier.fillMaxSize()) {
+            if (content.sections.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_counters),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(32.dp),
+                )
+            }
+            val groups = content.groups
+            LazyColumn(
+                // The bottom space keeps the last card clear of the add button.
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                content.sections.forEach { section(it, groups, isReordering, viewModel, openDialog) }
+            }
         }
     }
 }

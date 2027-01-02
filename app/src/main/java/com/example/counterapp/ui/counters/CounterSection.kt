@@ -9,12 +9,16 @@ import com.example.counterapp.data.saturatedAdd
 data class PageContent(val page: PageEntity, val sections: List<CounterSection>) {
     val groups: List<GroupEntity> get() = sections.mapNotNull { it.group }
     val counters: List<CounterEntity> get() = sections.flatMap { it.counters }
+    val total: Long get() = counters.total()
 }
 
 /** Counters shown together. [group] is null for the ungrouped ones. */
 data class CounterSection(val group: GroupEntity?, val counters: List<CounterEntity>) {
-    val total: Long = counters.fold(0L) { sum, counter -> saturatedAdd(sum, counter.value) }
+    val total: Long = counters.total()
 }
+
+private fun List<CounterEntity>.total(): Long =
+    fold(0L) { sum, counter -> saturatedAdd(sum, counter.value) }
 
 fun buildPages(
     pages: List<PageEntity>,

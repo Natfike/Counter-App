@@ -21,6 +21,7 @@
     <string name="new_group">Nouveau groupe</string>
     <string name="edit_group">Modifier le groupe</string>
     <string name="group_total">Total : %1$s</string>
+    <string name="page_total">Total de la page : %1$s</string>
     <string name="group_options">Options du groupe %1$s</string>
     <string name="expand_group">Déplier %1$s</string>
     <string name="collapse_group">Replier %1$s</string>
