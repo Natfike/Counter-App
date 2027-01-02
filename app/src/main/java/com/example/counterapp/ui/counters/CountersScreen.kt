@@ -1,6 +1,7 @@
 package com.example.counterapp.ui.counters
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.counterapp.R
 import com.example.counterapp.data.MoveDirection
@@ -221,6 +224,8 @@ private fun CountersTopBar(
     )
 }
 
+private val MinFixedTabWidth = 120.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PageTabs(
@@ -229,13 +234,21 @@ private fun PageTabs(
     onSelect: suspend (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    PrimaryScrollableTabRow(selectedTabIndex = selectedIndex) {
+    val tabs = @Composable {
         pages.forEachIndexed { index, page ->
             Tab(
                 selected = index == selectedIndex,
                 onClick = { scope.launch { onSelect(index) } },
                 text = { Text(page.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
+        }
+    }
+    BoxWithConstraints {
+        // Scrollable tabs are always left-aligned, so only use them when space runs out.
+        if (maxWidth / pages.size >= MinFixedTabWidth) {
+            PrimaryTabRow(selectedTabIndex = selectedIndex, tabs = tabs)
+        } else {
+            PrimaryScrollableTabRow(selectedTabIndex = selectedIndex, tabs = tabs)
         }
     }
 }
