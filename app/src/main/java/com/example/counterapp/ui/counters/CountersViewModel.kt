@@ -16,6 +16,7 @@ import com.example.counterapp.data.SoundProblem
 import com.example.counterapp.data.backup.Backup
 import com.example.counterapp.data.backup.BackupFiles
 import com.example.counterapp.data.backup.InvalidBackupException
+import com.example.counterapp.data.local.ChangeEntity
 import com.example.counterapp.data.local.SoundInfo
 import com.example.counterapp.ui.sound.SoundPlayer
 import kotlinx.coroutines.channels.Channel
@@ -141,6 +142,11 @@ class CountersViewModel(
     }
 
     fun reset(id: Long) = launch { repository.reset(id) }
+
+    /** Changes of a counter, latest first. */
+    fun history(id: Long): Flow<List<ChangeEntity>> = repository.history(id)
+
+    fun undo(id: Long) = launch { repository.undoLastChange(id) }
 
     fun delete(id: Long) = launch { repository.deleteCounter(id) }
 

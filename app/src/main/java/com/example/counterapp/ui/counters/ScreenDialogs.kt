@@ -7,7 +7,7 @@ import com.example.counterapp.R
 import com.example.counterapp.data.local.SoundInfo
 
 enum class ScreenDialog {
-    CREATE_COUNTER, EDIT_COUNTER, RESET_COUNTER, DELETE_COUNTER,
+    CREATE_COUNTER, EDIT_COUNTER, COUNTER_HISTORY, RESET_COUNTER, DELETE_COUNTER,
     CREATE_GROUP, EDIT_GROUP, DELETE_GROUP,
     CREATE_PAGE, RENAME_PAGE, PAGE_SOUND, DELETE_PAGE,
     CUSTOM_SOUNDS,
@@ -54,6 +54,9 @@ fun ScreenDialogs(
                 onPreviewSound = viewModel::previewSound,
                 onDismiss = onDismiss,
             )
+        }
+        ScreenDialog.COUNTER_HISTORY -> if (counter != null) {
+            HistoryDialog(counter, viewModel, onDismiss)
         }
         ScreenDialog.RESET_COUNTER -> if (counter != null) {
             ConfirmDialog(

@@ -12,9 +12,10 @@ class BackupTest {
     private val group = BackupGroup(id = 3, name = "Santé \"été\"", collapsed = true, pageId = 4, CounterSound.WOOD)
     private val counter = BackupCounter(
         "Pompes", color = -123, value = Long.MIN_VALUE, step = 5, pageId = 4, groupId = 3, CounterSound.NONE,
+        history = "1000,0,5 2000,5,0,R",
     )
     private val sound = BackupSound(id = 2, name = "Chat", data = "AQID")
-    private val backup = Backup(version = 3, pages, listOf(group), listOf(counter), listOf(sound))
+    private val backup = Backup(version = 4, pages, listOf(group), listOf(counter), listOf(sound))
 
     private fun parse(text: String) = Backup.parse(text, defaultPageName = "Principal")
 
@@ -33,7 +34,7 @@ class BackupTest {
             {"name":"B","color":-1,"value":-2,"step":4,"groupId":null}]}"""
         assertEquals(
             Backup(
-                version = 3,
+                version = 4,
                 pages = listOf(BackupPage(1, "Principal")),
                 groups = listOf(BackupGroup(3, "G", false, pageId = 1)),
                 counters = listOf(
@@ -52,7 +53,7 @@ class BackupTest {
             "counters":[{"name":"A","color":-1,"value":7,"step":1,"pageId":4,"groupId":3}]}"""
         assertEquals(
             Backup(
-                version = 3,
+                version = 4,
                 pages = listOf(BackupPage(4, "KH")),
                 groups = listOf(BackupGroup(3, "G", true, pageId = 4)),
                 counters = listOf(BackupCounter("A", -1, 7, 1, pageId = 4, groupId = 3)),
@@ -62,13 +63,13 @@ class BackupTest {
     }
 
     @Test
-    fun current_format_can_still_be_read() {
+    fun files_made_before_history_can_still_be_read() {
         val text = """{"version":3,"pages":[{"id":4,"name":"KH","sound":"BELL"}],
             "groups":[{"id":3,"name":"G","collapsed":true,"pageId":4,"sound":"WOOD"}],
             "counters":[{"name":"A","color":-1,"value":7,"step":1,"pageId":4,"groupId":3,"sound":"NONE"}]}"""
         assertEquals(
             Backup(
-                version = 3,
+                version = 4,
                 pages = listOf(BackupPage(4, "KH", CounterSound.BELL)),
                 groups = listOf(BackupGroup(3, "G", true, 4, CounterSound.WOOD)),
                 counters = listOf(BackupCounter("A", -1, 7, 1, 4, 3, CounterSound.NONE)),
@@ -78,16 +79,32 @@ class BackupTest {
     }
 
     @Test
+    fun current_format_can_still_be_read() {
+        val text = """{"version":4,"pages":[{"id":4,"name":"KH"}],"groups":[],
+            "counters":[{"name":"A","color":-1,"value":7,"step":1,"pageId":4,"groupId":null,
+            "history":"1000,6,7"}]}"""
+        assertEquals(
+            Backup(
+                version = 4,
+                pages = listOf(BackupPage(4, "KH")),
+                groups = emptyList(),
+                counters = listOf(BackupCounter("A", -1, 7, 1, 4, null, history = "1000,6,7")),
+            ),
+            parse(text),
+        )
+    }
+
+    @Test
     fun damaged_files_are_rejected() {
         listOf(
-            "", "hello", "[]", "{}", """{"version":1}""", """{"version":2}""", """{"version":3}""",
+            "", "hello", "[]", "{}", """{"version":1}""", """{"version":2}""", """{"version":3}""", """{"version":4}""",
             backup.toJson().dropLast(5),
         ).forEach { assertFalse(it, rejected(it).isTooRecent) }
     }
 
     @Test
     fun other_versions_are_rejected() {
-        assertTrue(rejected("""{"version":4,"items":[]}""").isTooRecent)
+        assertTrue(rejected("""{"version":5,"items":[]}""").isTooRecent)
         assertFalse(rejected(backup.copy(version = 0).toJson()).isTooRecent)
     }
 
@@ -105,6 +122,9 @@ class BackupTest {
             backup.copy(counters = listOf(counter.copy(name = ""))),
             backup.copy(counters = listOf(counter.copy(pageId = 99, groupId = null))),
             backup.copy(counters = listOf(counter.copy(pageId = 9))),
+            backup.copy(counters = listOf(counter.copy(history = "1000,0"))),
+            backup.copy(counters = listOf(counter.copy(history = "1000,0,x"))),
+            backup.copy(counters = listOf(counter.copy(history = "1000,0,5,Z"))),
             backup.copy(sounds = listOf(sound, sound)),
             backup.copy(sounds = listOf(sound.copy(data = "!"))),
             backup.copy(pages = listOf(pages[0].copy(sound = CounterSound.custom(99)), pages[1])),

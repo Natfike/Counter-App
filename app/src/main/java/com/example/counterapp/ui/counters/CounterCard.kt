@@ -36,6 +36,7 @@ fun CounterCard(
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     onEdit: () -> Unit,
+    onShowHistory: () -> Unit,
     onReset: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -68,6 +69,7 @@ fun CounterCard(
                         description = stringResource(R.string.counter_options, counter.name),
                         options = listOf(
                             MenuOption(R.string.edit, onEdit),
+                            MenuOption(R.string.history, onShowHistory),
                             MenuOption(R.string.reset, onReset),
                             MenuOption(R.string.delete, onDelete),
                         ),

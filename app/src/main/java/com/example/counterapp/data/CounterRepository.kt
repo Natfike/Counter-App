@@ -3,6 +3,8 @@ package com.example.counterapp.data
 import androidx.room.withTransaction
 import com.example.counterapp.data.backup.Backup
 import com.example.counterapp.data.backup.BackupSound
+import com.example.counterapp.data.backup.decodeHistory
+import com.example.counterapp.data.local.ChangeEntity
 import com.example.counterapp.data.local.CounterDatabase
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
@@ -15,11 +17,15 @@ import kotlinx.coroutines.flow.Flow
 enum class MoveDirection(val offset: Int) { UP(-1), DOWN(1) }
 
 /** Single entry point to the pages, groups and counters stored on the device. */
-class CounterRepository(private val database: CounterDatabase) {
+class CounterRepository(
+    private val database: CounterDatabase,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     private val pageDao = database.pageDao()
     private val groupDao = database.groupDao()
     private val counterDao = database.counterDao()
     private val soundDao = database.soundDao()
+    private val changeDao = database.changeDao()
 
     val pages: Flow<List<PageEntity>> = pageDao.observeAll()
     val groups: Flow<List<GroupEntity>> = groupDao.observeAll()
@@ -116,7 +122,17 @@ class CounterRepository(private val database: CounterDatabase) {
 
     suspend fun decrement(id: Long) = changeValue(id) { saturatedAdd(it.value, -it.step) }
 
-    suspend fun reset(id: Long) = counterDao.setValue(id, 0)
+    suspend fun reset(id: Long) = changeValue(id, isReset = true) { 0 }
+
+    /** Changes of the value of a counter, latest first. */
+    fun history(counterId: Long): Flow<List<ChangeEntity>> = changeDao.observe(counterId)
+
+    /** Gives a counter its previous value back and forgets its last change, if there is one. */
+    suspend fun undoLastChange(counterId: Long) = database.withTransaction {
+        val last = changeDao.findLast(counterId) ?: return@withTransaction
+        counterDao.setValue(counterId, last.oldValue)
+        changeDao.delete(last.id)
+    }
 
     /** Swaps a counter with its neighbor in the same group; does nothing at either end. */
     suspend fun moveCounter(id: Long, direction: MoveDirection) = database.withTransaction {
@@ -209,7 +225,9 @@ class CounterRepository(private val database: CounterDatabase) {
         val sounds = soundDao.findAll().mapNotNull { sound ->
             soundDao.findData(sound.id)?.let { BackupSound.of(sound, it) }
         }
-        Backup.of(pageDao.findAll(), groupDao.findAll(), counterDao.findAll(), sounds)
+        Backup.of(
+            pageDao.findAll(), groupDao.findAll(), counterDao.findAll(), sounds, changeDao.findAll(),
+        )
     }
 
     /** Replaces everything with [backup]; if anything fails, the current data is kept. */
@@ -239,7 +257,7 @@ class CounterRepository(private val database: CounterDatabase) {
             )
         }.toMap()
         backup.counters.forEachIndexed { index, counter ->
-            counterDao.insert(
+            val newId = counterDao.insert(
                 CounterEntity(
                     name = counter.name,
                     color = counter.color,
@@ -251,15 +269,30 @@ class CounterRepository(private val database: CounterDatabase) {
                     sound = counter.sound?.let(::restored),
                 ),
             )
+            changeDao.insertAll(decodeHistory(counter.history, newId))
         }
     }
 
     // Read and write in one transaction so that quick successive taps are all counted.
-    private suspend fun changeValue(id: Long, newValue: (CounterEntity) -> Long) =
-        database.withTransaction {
-            val counter = counterDao.find(id) ?: return@withTransaction
-            counterDao.setValue(id, newValue(counter))
-        }
+    private suspend fun changeValue(
+        id: Long,
+        isReset: Boolean = false,
+        newValue: (CounterEntity) -> Long,
+    ) = database.withTransaction {
+        val counter = counterDao.find(id) ?: return@withTransaction
+        val value = newValue(counter)
+        if (value == counter.value) return@withTransaction
+        counterDao.setValue(id, value)
+        changeDao.insert(
+            ChangeEntity(
+                counterId = id,
+                time = now(),
+                oldValue = counter.value,
+                newValue = value,
+                isReset = isReset,
+            ),
+        )
+    }
 
     private suspend fun requireSamePage(groupId: Long?, pageId: Long) =
         require(groupId == null || groupDao.find(groupId)?.pageId == pageId) {

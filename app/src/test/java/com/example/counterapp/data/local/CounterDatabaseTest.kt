@@ -115,6 +115,32 @@ class CounterDatabaseTest {
         )
     }
 
+    @Test
+    fun updating_from_version_3_keeps_everything_and_starts_an_empty_history() = runBlocking {
+        createOldVersion(3) { db ->
+            db.execSQL("INSERT INTO pages (id, name, position, sound) VALUES (1, 'KH', 0, 'BELL')")
+            db.execSQL("INSERT INTO sounds (id, name, data) VALUES (2, 'Chat', x'0102')")
+            db.execSQL(
+                "INSERT INTO counters (id, name, color, value, step, position, pageId, sound) " +
+                    "VALUES (7, 'Pompes', -9, -42, 5, 0, 1, 'CUSTOM:2')",
+            )
+        }
+
+        val database = open()
+
+        assertEquals(listOf(PageEntity(1, "KH", 0, CounterSound.BELL)), database.pageDao().findAll())
+        assertEquals(
+            listOf(CounterEntity(7, "Pompes", -9, -42, 5, 0, pageId = 1, sound = CounterSound.custom(2))),
+            database.counterDao().findAll(),
+        )
+        assertEquals(listOf(SoundInfo(2, "Chat")), database.soundDao().findAll())
+        assertTrue(database.changeDao().findAll().isEmpty())
+        // The history must follow its counter on updated tables too.
+        database.changeDao().insert(ChangeEntity(counterId = 7, time = 1, oldValue = 0, newValue = 1))
+        database.counterDao().delete(7)
+        assertTrue(database.changeDao().findAll().isEmpty())
+    }
+
     /** Builds an old database from the schema file that was published with it. */
     private fun createOldVersion(version: Int, fill: (SQLiteDatabase) -> Unit) {
         val schema = JSONObject(

@@ -2,6 +2,7 @@ package com.example.counterapp.data.backup
 
 import com.example.counterapp.data.CounterSound
 import com.example.counterapp.data.SoundFiles
+import com.example.counterapp.data.local.ChangeEntity
 import com.example.counterapp.data.local.CounterEntity
 import com.example.counterapp.data.local.GroupEntity
 import com.example.counterapp.data.local.PageEntity
@@ -22,7 +23,7 @@ data class Backup(
     fun toJson(): String = json.encodeToString(serializer(), this)
 
     companion object {
-        const val CURRENT_VERSION = 3
+        const val CURRENT_VERSION = 4
 
         private val json = Json {
             prettyPrint = true
@@ -34,8 +35,10 @@ data class Backup(
             groups: List<GroupEntity>,
             counters: List<CounterEntity>,
             sounds: List<BackupSound>,
-        ) =
-            Backup(
+            changes: List<ChangeEntity>,
+        ): Backup {
+            val changesByCounter = changes.groupBy { it.counterId }
+            return Backup(
                 version = CURRENT_VERSION,
                 pages = pages.map { BackupPage(it.id, it.name, it.sound) },
                 groups = groups.map {
@@ -44,10 +47,12 @@ data class Backup(
                 counters = counters.map {
                     BackupCounter(
                         it.name, it.color, it.value, it.step, it.pageId, it.groupId, it.sound,
+                        encodeHistory(changesByCounter[it.id].orEmpty()),
                     )
                 },
                 sounds = sounds,
             )
+        }
 
         /**
          * Reads and fully checks a backup, so that a returned value is always safe to import.
@@ -62,8 +67,8 @@ data class Backup(
                     version > CURRENT_VERSION -> throw InvalidBackupException(isTooRecent = true)
                     version == 1 -> json.decodeFromString(BackupV1.serializer(), text)
                         .withPage(defaultPageName)
-                    // Version 2 only lacks the sounds, which are optional.
-                    version == 2 -> json.decodeFromString(serializer(), text)
+                    // Version 2 lacks the sounds and version 3 the history, which are optional.
+                    version == 2 || version == 3 -> json.decodeFromString(serializer(), text)
                         .copy(version = CURRENT_VERSION)
                     else -> json.decodeFromString(serializer(), text)
                 }
@@ -92,6 +97,7 @@ data class Backup(
         require(counters.all { it.groupId == null || pageOfGroup[it.groupId] == it.pageId }) {
             "Counter outside the page of its group"
         }
+        counters.forEach { decodeHistory(it.history, counterId = 0) }
 
         val soundIds = sounds.map { it.id }.toSet()
         require(soundIds.size == sounds.size) { "Duplicate sound" }
@@ -136,6 +142,8 @@ data class BackupCounter(
     val pageId: Long,
     val groupId: Long?,
     val sound: CounterSound? = null,
+    /** See [encodeHistory]. */
+    val history: String = "",
 )
 
 /** A sound added by the user; [data] is the audio file in Base64. */

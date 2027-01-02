@@ -11,8 +11,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.counterapp.R
 
 @Database(
-    entities = [PageEntity::class, GroupEntity::class, CounterEntity::class, SoundEntity::class],
-    version = 3,
+    entities = [
+        PageEntity::class,
+        GroupEntity::class,
+        CounterEntity::class,
+        SoundEntity::class,
+        ChangeEntity::class,
+    ],
+    version = 4,
 )
 @TypeConverters(SoundConverter::class)
 abstract class CounterDatabase : RoomDatabase() {
@@ -20,6 +26,7 @@ abstract class CounterDatabase : RoomDatabase() {
     abstract fun groupDao(): GroupDao
     abstract fun counterDao(): CounterDao
     abstract fun soundDao(): SoundDao
+    abstract fun changeDao(): ChangeDao
 
     companion object {
         const val FILE_NAME = "counters.db"
@@ -37,7 +44,7 @@ abstract class CounterDatabase : RoomDatabase() {
 
         private fun Builder<CounterDatabase>.configure(context: Context) = apply {
             val pageName = context.getString(R.string.default_page_name)
-            addMigrations(AddPages(pageName), AddSounds)
+            addMigrations(AddPages(pageName), AddSounds, AddHistory)
             addCallback(CreateFirstPage(pageName))
         }
     }
@@ -83,5 +90,19 @@ private object AddSounds : Migration(2, 3) {
         db.execSQL("ALTER TABLE pages ADD COLUMN sound TEXT NOT NULL DEFAULT 'NONE'")
         db.execSQL("ALTER TABLE groups ADD COLUMN sound TEXT")
         db.execSQL("ALTER TABLE counters ADD COLUMN sound TEXT")
+    }
+}
+
+/** Version 4 adds the history, which starts empty. */
+private object AddHistory : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE changes (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "counterId INTEGER NOT NULL, time INTEGER NOT NULL, oldValue INTEGER NOT NULL, " +
+                "newValue INTEGER NOT NULL, isReset INTEGER NOT NULL, " +
+                "FOREIGN KEY(counterId) REFERENCES counters(id) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX index_changes_counterId ON changes (counterId)")
     }
 }

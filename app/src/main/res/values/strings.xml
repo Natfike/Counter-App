@@ -46,6 +46,17 @@
         <item quantity="other">Cette page, ses groupes et ses %1$d compteurs seront supprimés définitivement.</item>
     </plurals>
 
+    <string name="history">Historique</string>
+    <string name="history_title">Historique de « %1$s »</string>
+    <string name="history_empty">Aucun changement pour l\'instant. Les prochains apparaîtront ici.</string>
+    <string name="history_details">Détail</string>
+    <string name="history_days">Par jour</string>
+    <string name="history_weeks">Par semaine</string>
+    <string name="history_change">%1$s → %2$s</string>
+    <string name="history_reset">Remise à zéro</string>
+    <string name="week_of">Semaine du %1$s</string>
+    <string name="undo_last_change">Annuler le dernier changement</string>
+
     <string name="sound">Son</string>
     <string name="page_sound">Son de la page</string>
     <string name="page_sound_title">Son de « %1$s »</string>
@@ -86,7 +97,7 @@
     <string name="delete">Supprimer</string>
 
     <string name="reset_title">Remettre à zéro ?</string>
-    <string name="reset_message">La valeur actuelle de « %1$s » sera perdue.</string>
+    <string name="reset_message">La valeur actuelle de « %1$s » restera dans son historique.</string>
     <string name="delete_title">Supprimer le compteur ?</string>
     <string name="delete_message">« %1$s » sera supprimé définitivement.</string>
 

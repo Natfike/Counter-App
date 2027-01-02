@@ -185,7 +185,7 @@ class CounterRepositoryTest {
         repository.addCounter(PAGE, "A", 0, groupId = repository.addGroup(PAGE, "G"))
         val before = repository.exportBackup()
         val pages = listOf(BackupPage(1, "P"))
-        val broken = Backup(3, pages, emptyList(), listOf(BackupCounter("B", 0, 0, 1, 1, groupId = 99)))
+        val broken = Backup(4, pages, emptyList(), listOf(BackupCounter("B", 0, 0, 1, 1, groupId = 99)))
 
         assertThrows(NoSuchElementException::class.java) {
             runBlocking { repository.importBackup(broken) }

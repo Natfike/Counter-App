@@ -114,6 +114,7 @@ private fun LazyListScope.section(
             onIncrement = { viewModel.increment(counter.id) },
             onDecrement = { viewModel.decrement(counter.id) },
             onEdit = { openDialog(ScreenDialog.EDIT_COUNTER, counter.id) },
+            onShowHistory = { openDialog(ScreenDialog.COUNTER_HISTORY, counter.id) },
             onReset = { openDialog(ScreenDialog.RESET_COUNTER, counter.id) },
             onDelete = { openDialog(ScreenDialog.DELETE_COUNTER, counter.id) },
             modifier = Modifier.animateItem(),

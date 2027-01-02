@@ -7,6 +7,7 @@ Application Android pour tenir plusieurs compteurs, entièrement hors ligne.
 - Pages, affichées en onglets, contenant chacune ses groupes et ses compteurs
 - Compteurs avec un nom, une couleur et un pas (de combien avance chaque appui)
 - Valeurs négatives et remise à zéro
+- Historique de chaque compteur, totaux par jour ou par semaine, et annulation du dernier changement
 - Groupes repliables, avec le total de leurs compteurs, et total de chaque page
 - Son joué à chaque appui, choisi pour la page et modifiable par groupe ou par compteur
 - Ajout de sons personnels (1 Mo maximum chacun), inclus dans les sauvegardes
