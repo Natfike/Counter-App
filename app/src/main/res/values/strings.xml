@@ -73,6 +73,12 @@
     <string name="sound_no_space">Il n\'y a plus de place pour ce son (10 Mo au total). Supprimes-en un d\'abord.</string>
     <string name="close">Fermer</string>
 
+    <string name="widget_description">Un compteur, ou le total d\'un groupe ou d\'une page</string>
+    <string name="widget_choose">Touche pour choisir un compteur</string>
+    <string name="widget_counter_choice">%1$s : %2$s</string>
+    <string name="widget_group_choice">%1$s (total du groupe) : %2$s</string>
+    <string name="widget_choose_title">Que veux-tu afficher ?</string>
+
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
     <string name="edit">Modifier</string>

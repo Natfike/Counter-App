@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
         // The volume buttons change the volume of the counter sounds even when none is playing.
         volumeControlStream = AudioManager.STREAM_MUSIC
         lifecycleScope.launch { app.soundPlayer.keepCustomSoundsLoaded() }
+        // Not limited to when the screen is visible: a last change may be saved just after leaving it.
+        lifecycleScope.launch { app.widgets.keepUpdated() }
         setContent {
             CounterAppTheme {
                 CountersScreen(viewModel)

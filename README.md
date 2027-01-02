@@ -10,6 +10,7 @@ Application Android pour tenir plusieurs compteurs, entièrement hors ligne.
 - Groupes repliables, avec le total de leurs compteurs, et total de chaque page
 - Son joué à chaque appui, choisi pour la page et modifiable par groupe ou par compteur
 - Ajout de sons personnels (1 Mo maximum chacun), inclus dans les sauvegardes
+- Widget pour l'écran d'accueil : un compteur avec + et −, ou le total d'un groupe ou d'une page
 - Ordre des pages, des groupes et des compteurs modifiable
 - Export et import d'une sauvegarde dans un fichier JSON
 - Thèmes clair et sombre
@@ -50,6 +51,7 @@ dépôt : `.gitignore` exclut les fichiers `*.jks`, `*.keystore` et `keystore.pr
 | `ui/counters` | Écran principal, formulaires et `ViewModel` |
 | `ui/sound` | Lecture des sons |
 | `ui/theme` | Couleurs et thème |
+| `widget` | Widget de l'écran d'accueil |
 
 `app/schemas` contient l'historique de la structure de la base. Après une mise en service, tout
 changement de structure demande une nouvelle version de la base et une migration.
